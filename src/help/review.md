@@ -20,7 +20,7 @@ The checks:
 - A quote isn't found in its source, or the change rests on text read from an image.
 - It rewrites or removes text in one of your own notes (anything outside `wiki/`, `sources/`, `index.md`, `log.md` and the summaries). Adding to them is fine.
 - The page is open in Brainstead with unsaved edits.
-- The page is part of an open contradiction.
+- It changes or removes a line that an open contradiction quotes. Adding to that page, or changing its other lines, is fine; the next contradiction check looks at what was added.
 - The page's properties wouldn't read any more.
 - The vault was read-only when a scheduled change came. (A change you start while it's read-only isn't made at all.)
 

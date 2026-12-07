@@ -400,6 +400,19 @@ pub fn open_on<'a>(page: &str, clashes: &'a [Clash], verdicts: &HashMap<String, 
         .collect()
 }
 
+/// Whether a change to `page` (its text `before` and `after`) changes or takes out a line an open
+/// contradiction quotes there: a line the quote is found in before isn't in the page after, word
+/// for word (the quote check is fuzzy, so a changed date would still match it). A new line, or an
+/// edit to another line, doesn't; the next contradiction check finds any clash it adds.
+pub fn touches_quote(page: &str, open: &[&Clash], before: Option<&str>, after: &str) -> bool {
+    let Some(before) = before else { return false };
+    let kept: HashSet<&str> = after.lines().map(str::trim).collect();
+    open.iter()
+        .flat_map(|x| x.claims.iter())
+        .filter(|c| c.page == page && !c.quote.trim().is_empty())
+        .any(|c| before.lines().filter(|l| quote_found(&c.quote, l)).any(|l| !kept.contains(l.trim())))
+}
+
 pub const VERDICTS: [&str; 4] = ["contradiction", "evolution", "compatible", "unclear"];
 
 /// A judge's verdict checked: a known clash, a verdict from the list, a severity for a
@@ -729,6 +742,30 @@ mod tests {
         // Applied: closed for both pages. Held or reverted: still open.
         assert!(open_on("wiki/b.md", &all, &verdicts, &fixed(&[fix(Status::Applied)])).is_empty());
         assert_eq!(open_on("wiki/a.md", &all, &verdicts, &fixed(&[fix(Status::Held), fix(Status::Reverted)])).len(), 1);
+    }
+
+    #[test]
+    fn only_a_change_to_a_quoted_line_touches_a_contradiction() {
+        let claim =
+            |page: &str, quote: &str| ClashClaim { page: page.into(), value: "x".into(), as_of: String::new(), quote: quote.into() };
+        let clash = Clash {
+            id: "c1".into(),
+            subject: "Orbit App".into(),
+            attribute: "launch".into(),
+            claims: vec![claim("wiki/a.md", "Orbit App launches on 14 October"), claim("wiki/b.md", "Orbit App launches on 21 October")],
+        };
+        let open = [&clash];
+        let before = "# Orbit App\n\nOrbit App launches on 14 October.\n\n## Timeline\n\n- 2 Oct: Maya joined.\n";
+        // A new timeline line, or an edit to another line: not held.
+        let added = format!("{before}- 3 Oct: Lena sent the brief.\n");
+        assert!(!touches_quote("wiki/a.md", &open, Some(before), &added));
+        assert!(!touches_quote("wiki/a.md", &open, Some(before), &before.replace("Maya joined", "Maya joined the team")));
+        // The quoted line changed or taken out: held.
+        assert!(touches_quote("wiki/a.md", &open, Some(before), &before.replace("14 October", "28 October")));
+        assert!(touches_quote("wiki/a.md", &open, Some(before), &before.replace("Orbit App launches on 14 October.\n", "")));
+        // Another page's quote, or a new page: not this page's contradiction.
+        assert!(!touches_quote("wiki/c.md", &open, Some(before), "nothing"));
+        assert!(!touches_quote("wiki/a.md", &open, None, "Orbit App launches on 28 October."));
     }
 
     #[test]

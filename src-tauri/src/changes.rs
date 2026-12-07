@@ -285,8 +285,8 @@ fn checks(app: &AppHandle, c: &Change, before: Option<&str>, after: &str) -> Vec
     if app.state::<brainstead_core::drafts::Drafts>().read(&c.page).is_some() {
         out.push("The page is open in Brainstead with unsaved edits.".into());
     }
-    if c.origin.kind != "contradiction" && crate::contradict::open_contradiction(&c.page) {
-        out.push("The contradiction check found this page contradicts another.".into());
+    if c.origin.kind != "contradiction" && crate::contradict::touches_contradiction(&c.page, before, after) {
+        out.push("It changes a line the contradiction check found contradicts another page.".into());
     }
     out
 }
