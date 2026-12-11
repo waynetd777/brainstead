@@ -1,6 +1,6 @@
 [package]
 name = "brainstead"
-version = "2.5.3"
+version = "2.5.4"
 description = "A home for everything on your mind"
 authors = ["Wayne Davies"]
 license = "GPL-3.0-or-later"
