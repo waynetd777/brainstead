@@ -1240,6 +1240,8 @@ export interface LintReport {
   /** Synced threads changed since they were cited that the daily check will ingest again:
    *  Changed in Sources, not a Health issue until it has tried (D-20261120-08). */
   waiting?: string[];
+  /** Checks only worth a look that are hidden (Hide check): not in `checks` until shown again. */
+  hidden?: string[];
 }
 
 export interface HealthView {
@@ -1400,6 +1402,8 @@ export const api = {
   catalogueUpdate: () => invoke<string>("catalogue_update"),
   /** Ignore all, on stale pages and claims with no citation: how many were ignored. */
   healthIgnoreAll: (check: string) => invoke<number>("health_ignore_all", { check }),
+  /** Hide check (`hide` true) or Show check, on a check only worth a look. */
+  healthHide: (check: string, hide: boolean) => invoke<void>("health_hide", { check, hide }),
   /** Shows a check's ignored issues again (every check's with null); returns how many. */
   /** Show again for one check; the app refuses without one. */
   healthUnignore: (check: string) => invoke<number>("health_unignore", { check }),

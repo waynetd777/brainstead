@@ -1301,6 +1301,10 @@ describe("MCP actions", () => {
     });
 
     it("refuses Show again without a check, saying which checks have ignored issues", async () => {
+      // Hide check and Show check, only on a check only worth a look.
+      await run("health.ignore", { hide: true, check: "stale-pages" });
+      expect(calls.find(([c]) => c === "health_hide")![1]).toEqual({ check: "stale-pages", hide: true });
+      await expect(run("health.ignore", { hide: true, check: "orphans" })).rejects.toThrow(/only worth a look/);
       await expect(run("health.ignore", { show_again: true })).rejects.toThrow(
         /one check at a time: give its id as check\. Ignored now: orphans 2\./,
       );

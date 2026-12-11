@@ -223,6 +223,10 @@ pub struct Report {
     /// until that ingest has had its go (D-20261120-08). Left empty here; the app fills it.
     #[serde(default)]
     pub waiting: Vec<String>,
+    /// Checks only worth a look that the user hid (Hide check): not listed until shown again.
+    /// Left empty here; the app fills it.
+    #[serde(default)]
+    pub hidden: Vec<String>,
 }
 
 impl Report {
@@ -683,6 +687,7 @@ fn run_with(root: &Path, today: NaiveDate, dismissed: &HashSet<String>, zone: Zo
         sources: files.iter().filter(|f| f.rel.starts_with("sources/")).count(),
         ms: t0.elapsed().as_millis() as u64,
         waiting: Vec::new(),
+        hidden: Vec::new(),
     }
 }
 
@@ -838,6 +843,31 @@ pub const LINE_KEYED: [&str; 1] = ["uncited-claims"];
 /// only until the next one.
 pub const ITEM_KEYED: [&str; 1] = ["initiative-items"];
 
+/// Checks whose issue is a page whose text names more than the page (a stale page's backlinks and
+/// age, which change daily): one of these is ignored by its page, and stays ignored until the
+/// page's `updated:` date moves, meaning someone refreshed it. Keyed by its text, an ignored stale
+/// page came back the next day, when its age went up by one.
+pub const PAGE_KEYED: [&str; 1] = ["stale-pages"];
+
+/// An issue's key and what it's remembered with when it's ignored: for a page-keyed check its page
+/// and that page's `updated:` date, else its text and its page's version (`version`).
+pub fn ignore_entry(
+    check: &str,
+    i: &Item,
+    version: &dyn Fn(&str) -> Option<String>,
+    text: &dyn Fn(&str) -> Option<String>,
+) -> (String, String) {
+    match i.page.as_deref() {
+        Some(p) if PAGE_KEYED.contains(&check) => (ignore_key(check, p), updated_of(text(p).as_deref().unwrap_or(""))),
+        page => (ignore_key(check, &i.text), page.map(|p| version(p).unwrap_or_default()).unwrap_or_default()),
+    }
+}
+
+/// A page's `updated:` date, or nothing.
+fn updated_of(text: &str) -> String {
+    fm_field(frontmatter_block(text), "updated").trim().to_string()
+}
+
 /// An uncited claim's line as the check gives it: trimmed, at most 160 characters.
 fn claim_line(l: &str) -> String {
     l.trim().chars().take(160).collect()
@@ -855,14 +885,23 @@ pub fn without_ignored(
     version: &dyn Fn(&str) -> Option<String>,
     text: &dyn Fn(&str) -> Option<String>,
 ) {
+    // A stale page ignored before it was keyed by its page (its text held its backlinks and age):
+    // kept, under its page, as of its `updated:` date now.
+    let old: Vec<String> =
+        ignored.keys().filter(|k| PAGE_KEYED.iter().any(|c| k.starts_with(&format!("{c}|")) && k.contains("  ("))).cloned().collect();
+    for k in old {
+        ignored.remove(&k);
+        let (check, issue) = k.split_once('|').unwrap_or_default();
+        let page = issue.split("  (").next().unwrap_or_default().to_string();
+        ignored.entry(ignore_key(check, &page)).or_insert_with(|| updated_of(text(&page).as_deref().unwrap_or("")));
+    }
     let mut seen = HashSet::new();
     for c in &mut r.checks {
         let (id, n) = (c.id, &mut c.ignored);
         let by_line = LINE_KEYED.contains(&id) || ITEM_KEYED.contains(&id);
         c.items.retain(|i| {
-            let key = ignore_key(id, &i.text);
+            let (key, now) = ignore_entry(id, i, version, text);
             let Some(was) = ignored.get(&key) else { return true };
-            let now = i.page.as_deref().map(|p| version(p).unwrap_or_default()).unwrap_or_default();
             if !by_line && *was != now {
                 return true;
             }
@@ -1246,6 +1285,7 @@ mod tests {
             wiki_pages: 2,
             sources: 0,
             waiting: Vec::new(),
+            hidden: Vec::new(),
             ms: 0,
         };
         let mut ignored = BTreeMap::from([
@@ -1264,6 +1304,44 @@ mod tests {
     }
 
     #[test]
+    fn an_ignored_stale_page_stays_ignored_until_its_updated_date_moves() {
+        let page = "wiki/entities/Orbit App.md";
+        let stale = |text: &str| Report {
+            checks: vec![Check {
+                id: "stale-pages",
+                title: "Stale pages others rely on",
+                classic: false,
+                ignored: 0,
+                items: vec![Item { text: text.into(), page: Some(page.into()), ..Default::default() }],
+            }],
+            wiki_pages: 1,
+            sources: 0,
+            ms: 0,
+            waiting: Vec::new(),
+            hidden: Vec::new(),
+        };
+        let at = |updated: &'static str| move |_: &str| Some(format!("---\nupdated: {updated}\n---\nOrbit App ships.\n"));
+        let r = stale(&format!("{page}  (14 backlinks, 158 days)"));
+        let (key, stamp) = ignore_entry("stale-pages", &r.checks[0].items[0], &|_| Some("v1".into()), &at("2026-07-06"));
+        assert_eq!((key.as_str(), stamp.as_str()), ("stale-pages|wiki/entities/Orbit App.md", "2026-07-06"));
+        let mut ignored = BTreeMap::from([(key, stamp)]);
+        // A day older, a backlink more and its text rewritten by a link fix: still ignored.
+        let mut r = stale(&format!("{page}  (15 backlinks, 159 days)"));
+        without_ignored(&mut r, &mut ignored, &|_| Some("v2".into()), &at("2026-07-06"));
+        assert_eq!((r.checks[0].items.len(), r.checks[0].ignored), (0, 1));
+        // Refreshed (its updated: date moved) and stale again later: listed again.
+        let mut r = stale(&format!("{page}  (15 backlinks, 120 days)"));
+        without_ignored(&mut r, &mut ignored, &|_| Some("v3".into()), &at("2026-08-13"));
+        assert_eq!((r.checks[0].items.len(), r.checks[0].ignored), (1, 0));
+        // One ignored before, under its text, is kept under its page.
+        let mut ignored = BTreeMap::from([(ignore_key("stale-pages", &format!("{page}  (14 backlinks, 158 days)")), "v1".to_string())]);
+        let mut r = stale(&format!("{page}  (15 backlinks, 160 days)"));
+        without_ignored(&mut r, &mut ignored, &|_| Some("v9".into()), &at("2026-07-06"));
+        assert_eq!((r.checks[0].items.len(), r.checks[0].ignored), (0, 1));
+        assert_eq!(ignored.keys().collect::<Vec<_>>(), ["stale-pages|wiki/entities/Orbit App.md"]);
+    }
+
+    #[test]
     fn an_ignored_claim_stays_ignored_while_its_line_does() {
         let claim = |line: &str| Check {
             id: "uncited-claims",
@@ -1277,7 +1355,7 @@ mod tests {
                 ..Default::default()
             }],
         };
-        let report = |checks: Vec<Check>| Report { checks, wiki_pages: 1, sources: 0, ms: 0, waiting: Vec::new() };
+        let report = |checks: Vec<Check>| Report { checks, wiki_pages: 1, sources: 0, ms: 0, waiting: Vec::new(), hidden: Vec::new() };
         let mut ignored = BTreeMap::from([(ignore_key("uncited-claims", "wiki/Orbit App.md: Launch is on 14 November"), "v1".to_string())]);
         let page = |t: &'static str| move |_: &str| Some(t.to_string());
         // The page changed elsewhere: still ignored.

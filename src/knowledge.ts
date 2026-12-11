@@ -121,6 +121,15 @@ export const OWN_ACTIONS = new Set(["missing-pages", "duplicates", "unreferenced
  *  beside core/src/lint.rs ADVISORY. */
 export const ADVISORY = new Set(["stale-pages", "uncited-claims", "no-current-state", "current-state-behind"]);
 
+/** The checks only worth a look by name, for a hidden one, which the report no longer carries
+ *  (core/src/lint.rs and contradict.rs give the same titles). */
+export const ADVISORY_TITLES: Record<string, string> = {
+  "stale-pages": "Stale pages others rely on",
+  "uncited-claims": "Claims with no citation",
+  "no-current-state": "Pages with no Current state",
+  "current-state-behind": "Current state behind the Timeline",
+};
+
 /** Checks whose issues are acted on in the Inbox, not Wiki health: sources no page cites wait in
  *  Inbox › Captures to be ingested or kept, so they aren't counted to decide here as well (one
  *  place for each kind of status, D-20261119-04). Kept beside core/src/lint.rs IN_INBOX. */

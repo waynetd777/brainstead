@@ -22,6 +22,7 @@ import {
   IN_INBOX,
   claimsByPage,
   decisions,
+  ADVISORY_TITLES,
   OWN_ACTIONS,
   fixOf,
   fixWithAskPrompt,
@@ -309,6 +310,7 @@ export function HealthScreen() {
           {r && (
             <Group title="More checks" checks={ours} open={open} setOpen={setOpen} on={{ setTrash, setLinking, setReshaping, ghosts }} />
           )}
+          {r?.hidden?.length ? <HiddenChecks hidden={r.hidden} /> : null}
         </div>
         <aside className="hside">{r && <SideCards />}</aside>
       </div>
@@ -490,6 +492,7 @@ function Group({
                   : c.items.slice(0, 200).map((i) => <Row key={i.text} check={c.id} i={i} on={on} />)}
                 {n > 200 && <p className="faint small">and {n - 200} more</p>}
                 {ignored > 0 && <Ignored check={c.id} n={ignored} />}
+                {ADVISORY.has(c.id) && <HideCheck check={c.id} />}
               </div>
             )}
           </div>
@@ -811,6 +814,60 @@ function OrphansFix({ n }: { n: number }) {
       >
         Add {n === 1 ? "it" : "them"} to index.md
       </BusyButton>
+    </div>
+  );
+}
+
+/** Hide check, on a check only worth a look: not listed until Show check. */
+function HideCheck({ check }: { check: string }) {
+  const id = `hide:${check}`;
+  return (
+    <div className="ckitem">
+      <span className="grow faint small">Not worth a look for you? Hide this check until you show it again.</span>
+      <BusyButton
+        id={id}
+        className="btn sm ghost"
+        title="Stop listing this check, and its issues, until you show it again below"
+        onClick={() =>
+          act(
+            id,
+            () => api.healthHide(check, true),
+            () => toast(`Hid ${ADVISORY_TITLES[check] ?? check}`, undefined, "ok"),
+            false,
+          )
+        }
+      >
+        Hide check
+      </BusyButton>
+    </div>
+  );
+}
+
+/** The hidden checks, each with Show check. */
+function HiddenChecks({ hidden }: { hidden: string[] }) {
+  return (
+    <div className="hchecks">
+      <div className="hgroup eyebrow">Hidden checks</div>
+      {hidden.map((check) => (
+        <div key={check} className="ckitem">
+          <span className="grow faint small">{ADVISORY_TITLES[check] ?? check}</span>
+          <BusyButton
+            id={`show:${check}`}
+            className="btn sm ghost"
+            title="List this check and its issues again"
+            onClick={() =>
+              act(
+                `show:${check}`,
+                () => api.healthHide(check, false),
+                () => {},
+                false,
+              )
+            }
+          >
+            Show check
+          </BusyButton>
+        </div>
+      ))}
     </div>
   );
 }

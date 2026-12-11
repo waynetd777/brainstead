@@ -996,6 +996,7 @@ pub fn run() {
             knowledge::health_ignore,
             knowledge::health_ignore_all,
             daily_check::catalogue_update,
+            knowledge::health_hide,
             knowledge::health_unignore,
             knowledge::health_reshape,
             currentstate::current_state_start,
