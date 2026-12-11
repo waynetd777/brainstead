@@ -2850,6 +2850,18 @@ describe("MCP actions", () => {
       answers.tasks_all = () => [row({ lineText: "- [ ] Call Sam about the launch #followup", tags: ["#followup"] })];
       await run("task.edit", { task: "Me. To Do List.md:12", text: "Call Sam", followup: false });
       expect(submitted()[0].instruction).toMatchObject({ new: ["- [ ] Call Sam about the launch"] });
+      // An initiative action's link at the end is kept, and a list shows it as its shown text.
+      calls.length = 0;
+      const action = "- [ ] Manage Lena's expectations [[People and org#^a-80a3|People and org]]";
+      answers.tasks_all = () => [row({ lineText: action, text: "Manage Lena's expectations [[People and org#^a-80a3|People and org]]" })];
+      await run("task.edit", { task: "Me. To Do List.md:12", text: "Manage Lena", words: "Tell Lena it's February" });
+      expect(submitted()[0].instruction).toMatchObject({
+        new: ["- [ ] Tell Lena it's February [[People and org#^a-80a3|People and org]]"],
+      });
+      expect(taskLineOut(row({ text: "Manage Lena's expectations [[People and org#^a-80a3|People and org]]" }))).toContain(
+        "[ ] Manage Lena's expectations [[People and org]]  (",
+      );
+      expect(taskLineOut(row({ text: "Read [[Orbit App#Launch]] first" }))).toContain("[ ] Read [[Orbit App]] first  (");
       // Words that can't be found on the line once can't be changed simply.
       answers.tasks_all = () => [row({ lineText: "- [ ] go go", text: "go" })];
       await expect(run("task.edit", { task: "Me. To Do List.md:12", text: "go", words: "x" })).rejects.toThrow(/isn't on its line once/);

@@ -342,11 +342,18 @@ export function findTask(all: TaskRow[], id: string, text?: string): TaskRow {
   throw new Error(`There's no task at ${id}${text ? ` reading “${text}”` : ""} any more. List the tasks again for its current place.`);
 }
 
+/** The link to an initiative's action a task made from it ends with: `[[People and org#^a-3f9c|People and org]]`. */
+const ACTION_LINK_TAIL = /\s*\[\[[^\]]*#\^a-[0-9a-f]+(?:\|[^\]]*)?\]\]\s*$/;
+
 const taskId = (t: TaskRow) => `${t.path}:${t.line + 1}`;
 
-/** A task's text as a list shows it: its tags, dates, priority and effort come after it as fields. */
+/** A task's text as a list shows it: its tags, dates, priority and effort come after it as fields,
+ *  and a link reads as its shown text first, so a heading or block in it (an initiative's action,
+ *  `[[People and org#^a-3f9c|People and org]]`) isn't taken for a #tag. */
 const shownText = (text: string) =>
   text
+    .replace(/\[\[([^\]|]*)\|([^\]]*)\]\]/g, "[[$2]]")
+    .replace(/\[\[([^\]#|]*)#[^\]]*\]\]/g, "[[$1]]")
     .replace(/#[^\s#]+|[📅⏳🛫➕✅❌]\uFE0F?\s*\d{4}-\d{2}-\d{2}|[🔺⏫🔼🔽⏬]\uFE0F?|[[(]effort::[^\])]*[\])]|\^[\w-]+/gu, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -552,7 +559,8 @@ async function taskEdit(a: Args, r: McpRequest): Promise<{ t: TaskRow; line: str
   // The words first, as the Tasks screen's rename changes them: its dates, fields and tags kept.
   const words = str(a, "words");
   if (words !== undefined) {
-    const label = taskLabel(t.text);
+    // An initiative action's link at the end stays, as a project's does (taskLabel leaves that out).
+    const label = taskLabel(t.text).replace(ACTION_LINK_TAIL, "");
     const line = retitled(last(), label, words);
     if (!line)
       throw new Error(`The task's words can't be changed here: “${label}” isn't on its line once. Change the line with edit_page instead.`);
