@@ -181,3 +181,5 @@ A new vault's example notes are in `src-tauri/starter-vault/`, embedded the same
 - Like the app, it never names the other markdown editors, and uses invented names only.
 
 CI (`.github/workflows/ci.yml`) runs `make check` on macOS and the full check on Windows (there's no Linux build), for pushes that change the app. A push that only touches `docs/`, `site/`, `_sift/`, `archive/` or the top-level markdown is skipped, so run `make check` before committing. Start it by hand from the Actions tab when you want it anyway.
+
+CodeQL code scanning (`.github/workflows/codeql.yml`) checks the Rust, TypeScript, Python and workflows on every push to main, on pull requests and weekly; its alerts are under the repository's Security tab. GitHub's default CodeQL setup can't scan Rust, so it's off and this workflow replaces it.
