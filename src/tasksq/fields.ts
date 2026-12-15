@@ -68,7 +68,9 @@ const FIELD_RES: [RegExp, (m: RegExpMatchArray, f: TaskFields) => void][] = [
   ],
   [rx(`🆔${VS} *([a-zA-Z0-9-_]+)`), (m, f) => (f.id = m[1])],
 ];
-const TRAILING_TAG = /(^|\s)(#[^\s#!@$%^&*(),.?":{}|<>[\]\\/]+(?:\/[^\s#!@$%^&*(),.?":{}|<>[\]\\]+)*)\s*$/u;
+// The part after the first slash takes any further slashes itself: repeating the group instead would
+// take exponential time on a tag followed by many slashes.
+const TRAILING_TAG = /(^|\s)(#[^\s#!@$%^&*(),.?":{}|<>[\]\\/]+(?:\/[^\s#!@$%^&*(),.?":{}|<>[\]\\]+)?)\s*$/u;
 export const TAG = /(?:^|\s)#([^\s#!@$%^&*(),.?":{}|<>[\]\\']+)/gu;
 export const TASK = /^(\s*)([-*+]|\d+[.)])\s+\[([^\]])\]\s+(.*)$/;
 /** A quote's or callout's markers at the start of a line: `> `, `> > `. */

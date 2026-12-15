@@ -71,6 +71,14 @@ describe("task fields", () => {
     expect([f.id, f.dependsOn, f.onCompletion, f.rank]).toEqual(["x1", ["y2", "z3"], "delete", 2048]);
     expect(f.tags).toEqual(["#a", "#b"]);
   });
+
+  it("keeps nested tags among the fields, and isn't slowed by a run of slashes", () => {
+    const f = parseTask("- [ ] Do it 📅 2026-10-03 #a/b/c")!;
+    expect([f.description, f.dates.due]).toEqual(["Do it #a/b/c", "2026-10-03"]);
+    const started = performance.now();
+    parseTask(`- [ ] Do it #a${"/b".repeat(2)}${"/".repeat(60)}!`);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
 });
 
 describe("filters", () => {
@@ -193,6 +201,10 @@ describe("sorting, grouping and limits", () => {
     expect([lim.shown, lim.total]).toEqual([2, TASKS.length]);
     expect(headingText("%%3%% Future")).toBe("Future");
   });
+  it("explains a regex as it was written", () => {
+    expect(run("explain\npath regex matches /Work\\/Plan/i").explanation).toContain("using regex:     'Work\\/Plan' with flag 'i'");
+  });
+
   it("explains", () => {
     const e = run("explain\nnot done\n(due before tomorrow) AND (is recurring)").explanation!;
     expect(e).toContain("Explanation of this Tasks code block query:");

@@ -345,7 +345,7 @@ function textFilter(
     return ok(
       line,
       op === "regex matches" ? hit : (t) => !hit(t),
-      `using regex:     '${r.source.replace(/\//g, "\\/")}'${r.flags ? ` with flag${r.flags.length > 1 ? "s" : ""} '${r.flags}'` : " with no flags"}`,
+      `using regex:     '${r.source}'${r.flags ? ` with flag${r.flags.length > 1 ? "s" : ""} '${r.flags}'` : " with no flags"}`,
     );
   }
   const needle = value.toLowerCase();
