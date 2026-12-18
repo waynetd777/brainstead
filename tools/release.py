@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Publishes a release in one go: bumps the version (tools/bump_version.py, once the current one
-has a release), builds the app and the DMG with the update files, commits the bump as
+has a release), builds the app and the DMG with the update files, has Apple notarise both
+(tools/notarize.py), commits the bump as
 "<Name> <version>", pushes, creates the GitHub release with the DMG and the update files, then
 installs the app in /Applications and opens it again if it was running. Publishing the release
 starts .github/workflows/windows-release.yml, which adds the Windows installer and its update entry
@@ -14,7 +15,8 @@ starts .github/workflows/windows-release.yml, which adds the Windows installer a
     make release NOTES="…" INSTALL=0                # without installing it here
     make release NOTES="…" DRY_RUN=1                # print the steps, change nothing
 
-Refuses to start without NOTES, or while the working tree has changes other than a bump left by an
+Refuses to start without NOTES, without signing.local's Developer ID certificate and notarytool
+profile, or while the working tree has changes other than a bump left by an
 earlier try, so what's released is what's committed. After a failure, run it again: a version with
 no release yet is kept, so it carries on with the same one.
 """
@@ -41,8 +43,7 @@ FIRST_RUN = "\n\n".join(
     [
         "### Installing",
         "**Mac** (Apple silicon, macOS 14 or later): open `Brainstead.dmg` and drag Brainstead onto Applications. "
-        "The first time you open it, macOS says it can't check the app for malicious software, as it isn't notarised by Apple: "
-        "click **Done**, then in System Settings › Privacy & Security click **Open Anyway**.",
+        "It's signed and notarised by Apple, so it opens like any other Mac app.",
         "**Windows** (10 or 11, 64-bit): run `Brainstead_x64-setup.exe`, added a few minutes after the Mac's files. "
         "If Windows says it protected your PC, click **More info**, then **Run anyway**: the installer isn't code-signed. "
         "It installs for you alone, with no administrator password.",
@@ -81,8 +82,11 @@ def main():
     changed = [line[3:] for line in output("git", "status", "--porcelain").splitlines() if line[3:] not in BUMPED]
     if changed:
         sys.exit("release: commit or stash these first, so what's released is what's committed:\n  " + "\n  ".join(changed))
+    run("python3", "tools/notarize.py", "check")  # before the bump, so a missing profile stops nothing half-done
     run("make", "--no-print-directory", "app")
+    run("python3", "tools/notarize.py", "app")  # stapled before make dmg packs it for the updater
     run("make", "--no-print-directory", "dmg")  # which gives NOTES to tools/update_files.py
+    run("python3", "tools/notarize.py", "dmg")
     v = version()
     title = f"{NAME} {v}"
     if DRY_RUN or output("git", "status", "--porcelain", "--", *BUMPED):
