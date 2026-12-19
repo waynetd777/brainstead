@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Brainstead asks another copy of itself to quit, so only one runs at a time.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
 	<string>Brainstead reads your notes vault, including one kept in Documents.</string>
 	<key>NSDesktopFolderUsageDescription</key>

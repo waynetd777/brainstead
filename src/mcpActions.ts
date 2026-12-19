@@ -94,6 +94,7 @@ import { mailOn } from "./syncStatus";
 import { waitJob } from "./syncJobs";
 import {
   ADVISORY,
+  ADVISORY_TITLES,
   IN_INBOX,
   byRun,
   changeText,
@@ -2323,6 +2324,15 @@ async function healthFix(a: Args, r: McpRequest): Promise<string> {
 
 /** ignore_issue: Wiki health's Ignore, or Show again with show_again. */
 async function healthIgnore(a: Args): Promise<string> {
+  if (typeof a.hide === "boolean") {
+    const check = typeof a.check === "string" ? a.check.trim() : "";
+    if (!ADVISORY.has(check)) throw new Error(`hide is for a check only worth a look: give one as check: ${[...ADVISORY].join(", ")}.`);
+    await api.healthHide(check, a.hide);
+    told(`${a.hide ? "hid" : "showed"} the Wiki health check ${ADVISORY_TITLES[check]}`);
+    return a.hide
+      ? `${ADVISORY_TITLES[check]} is hidden: it isn't listed until it's shown again (ignore_issue with hide false).`
+      : `${ADVISORY_TITLES[check]} is listed again.`;
+  }
   const v = await api.healthReport(true);
   const r = v.report;
   if (!r) throw new Error("Wiki health has no report yet; try again in a moment.");
@@ -3566,7 +3576,12 @@ async function healthLint(a: Args): Promise<string> {
       out.push(`- ${i.text}${i.safe && c.id !== "page-shape" ? " [safe fix]" : ""}${ghostNote(ghosts.get(`${c.id}:${i.text}`))}`);
     if (items.length > 40) out.push(`- …and ${items.length - 40} more`);
   }
-  const ignored = quiet.length ? `Ignored, so not listed: ${quiet.join(", ")}. ignore_issue with show_again lists a check's again.` : "";
+  const hiddenNote =
+    r.hidden?.length && !page
+      ? ` Hidden checks, not listed: ${r.hidden.map((h) => ADVISORY_TITLES[h] ?? h).join(", ")} (ignore_issue with hide false shows one again).`
+      : "";
+  const ignored =
+    `${quiet.length ? `Ignored, so not listed: ${quiet.join(", ")}. ignore_issue with show_again lists a check's again.` : ""}${hiddenNote}`.trim();
   if (!out.length) return ["No issues.", summary, ignored].filter(Boolean).join(" ");
   return [`Wiki health${page ? ` for ${page}` : ""}:`, ...(summary ? [summary] : []), ...out, ...(ignored ? ["", ignored] : [])].join("\n");
 }

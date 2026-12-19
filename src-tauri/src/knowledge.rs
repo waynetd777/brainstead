@@ -7,7 +7,7 @@
 //! straight away, keeping the pages' modification times. Its other fixes are agent changes
 //! (src/changes.rs).
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -55,6 +55,8 @@ struct Kept {
     callouts: BTreeMap<String, String>,
     /// Issues ignored (`lint::ignore_key`), with their page's version then: back when it changes.
     ignored: BTreeMap<String, String>,
+    /// Checks only worth a look (`lint::ADVISORY`) the user hid: not listed until shown again.
+    hidden: BTreeSet<String>,
 }
 
 #[derive(Default, Clone, Serialize, Deserialize)]
@@ -135,8 +137,11 @@ pub(crate) fn run_lint(app: &AppHandle) -> Option<Report> {
     if refresh {
         hold_waiting(&mut r, &root, &crate::daily_check::refreshed());
     }
-    // Claims with no citation, from the contradiction check's cached claims (none until it runs).
-    r.checks.push(crate::contradict::uncited_check(&root));
+    // Claims with no citation, from the contradiction check's cached claims (none until it runs),
+    // unless that check is hidden.
+    if !kept().hidden.contains("uncited-claims") {
+        r.checks.push(crate::contradict::uncited_check(&root));
+    }
     // Finished with `health.json` as it is once the checks are done, not as it was when they
     // started, so an Ignore made meanwhile isn't lost; the report is kept while it's still held.
     with_kept(|k| {
@@ -175,6 +180,8 @@ fn finish(root: &Path, k: &mut Kept, r: &mut Report) {
         c.items.retain(|i| !pair_of(i).is_some_and(|p| k.dismissed.contains(&p)));
     }
     lint::without_ignored(r, &mut k.ignored, &|p| page_version(root, p), &|p| read_opt(&root.join(p)));
+    r.checks.retain(|c| !k.hidden.contains(c.id));
+    r.hidden = k.hidden.iter().cloned().collect();
     k.history.insert(today().to_string(), Day { total: r.total(), decisions: r.needs_decision() });
     let cutoff = (today() - chrono::Duration::days(56)).to_string();
     k.history.retain(|d, _| *d >= cutoff);
@@ -556,8 +563,8 @@ fn health_ignore_now(app: AppHandle, check: String, text: String) -> Res<()> {
         .and_then(|c| c.items.iter().find(|i| i.text == text))
         .cloned()
         .ok_or_else(|| invalid("That issue isn't in Wiki health any more."))?;
-    let version = item.page.as_deref().and_then(|p| page_version(&root, p)).unwrap_or_default();
-    with_kept(|k| k.ignored.insert(lint::ignore_key(&check, &text), version));
+    let (key, stamp) = lint::ignore_entry(&check, &item, &|p| page_version(&root, p), &|p| read_opt(&root.join(p)));
+    with_kept(|k| k.ignored.insert(key, stamp));
     // Taken out of the last report at once: running every check again takes seconds.
     let h = app.state::<Health>();
     let counts = {
@@ -591,8 +598,8 @@ fn health_ignore_all_now(app: AppHandle, check: String) -> Res<usize> {
         app.state::<Health>().report.lock().unwrap().as_ref().and_then(|r| r.check(&check)).map(|c| c.items.clone()).unwrap_or_default();
     with_kept(|k| {
         for i in &items {
-            let version = i.page.as_deref().and_then(|p| page_version(&root, p)).unwrap_or_default();
-            k.ignored.insert(lint::ignore_key(&check, &i.text), version);
+            let (key, stamp) = lint::ignore_entry(&check, i, &|p| page_version(&root, p), &|p| read_opt(&root.join(p)));
+            k.ignored.insert(key, stamp);
         }
     });
     let h = app.state::<Health>();
@@ -610,6 +617,16 @@ fn health_ignore_all_now(app: AppHandle, check: String) -> Res<usize> {
         let _ = app.emit("health-changed", c);
     }
     Ok(items.len())
+}
+
+/// Hide check, or Show check (`hide` false): a check only worth a look, not listed while hidden.
+fn health_hide_now(app: AppHandle, check: String, hide: bool) -> Res<()> {
+    if !lint::ADVISORY.contains(&check.as_str()) {
+        return Err(invalid(format!("Only the checks only worth a look can be hidden: {}.", lint::ADVISORY.join(", "))));
+    }
+    with_kept(|k| if hide { k.hidden.insert(check) } else { k.hidden.remove(&check) });
+    relint(&app);
+    Ok(())
 }
 
 /// The checks with Ignore all: advisory, with no fix of their own.
@@ -846,6 +863,11 @@ pub async fn health_ignore_all(app: AppHandle, check: String) -> Res<usize> {
 }
 
 #[tauri::command]
+pub async fn health_hide(app: AppHandle, check: String, hide: bool) -> Res<()> {
+    blocking(move || health_hide_now(app, check, hide)).await
+}
+
+#[tauri::command]
 pub async fn health_unignore(app: AppHandle, check: Option<String>) -> Res<usize> {
     blocking(move || health_unignore_now(app, check)).await
 }
@@ -972,6 +994,7 @@ mod tests {
             sources: 2,
             ms: 0,
             waiting: Vec::new(),
+            hidden: Vec::new(),
         };
         let listed = |r: &Report| r.checks[0].items.iter().filter_map(|i| i.page.clone()).collect::<Vec<_>>();
         // Not tried yet: the thread waits, the document is listed.
@@ -986,12 +1009,37 @@ mod tests {
     }
 
     #[test]
+    fn a_hidden_check_is_left_out_of_the_report() {
+        let t = tempfile::tempdir().unwrap();
+        let check = |id| lint::Check {
+            id,
+            title: "",
+            classic: false,
+            ignored: 0,
+            items: vec![lint::Item { text: "x".into(), ..Default::default() }],
+        };
+        let mut r = Report {
+            checks: vec![check("stale-pages"), check("orphans")],
+            wiki_pages: 0,
+            sources: 0,
+            ms: 0,
+            waiting: Vec::new(),
+            hidden: Vec::new(),
+        };
+        let mut k = Kept { hidden: BTreeSet::from(["stale-pages".to_string()]), ..Default::default() };
+        finish(t.path(), &mut k, &mut r);
+        assert!(r.checks.iter().any(|c| c.id == "orphans"));
+        assert!(!r.checks.iter().any(|c| c.id == "stale-pages"));
+        assert_eq!(r.hidden, ["stale-pages"]);
+    }
+
+    #[test]
     fn an_ignore_made_while_the_checks_run_is_kept() {
         let t = tempfile::tempdir().unwrap();
         let (root, path) = (t.path(), t.path().join("health.json"));
         let items = (0..20).map(|n| lint::Item { text: format!("Page {n}"), ..Default::default() }).collect();
         let check = lint::Check { id: "orphans", title: "Orphans", classic: false, ignored: 0, items };
-        let report = Report { checks: vec![check], wiki_pages: 0, sources: 0, ms: 0, waiting: Vec::new() };
+        let report = Report { checks: vec![check], wiki_pages: 0, sources: 0, ms: 0, waiting: Vec::new(), hidden: Vec::new() };
         // A run has its report when an Ignore is saved: finishing it keeps the ignore and leaves the
         // issue out.
         let mut r = report.clone();
