@@ -10,6 +10,7 @@ import { place } from "./nav";
 import { keyLabel } from "./platform";
 import { Sidebar, statusLine, summed } from "./Sidebar";
 import { EMPTY_STATUS, vaultStatus } from "./state";
+import { narrowWindow } from "./sidebarRail";
 import { settings } from "./store";
 import { tasksFailed } from "./taskModel";
 
@@ -143,11 +144,15 @@ describe("the icon rail", () => {
   });
 
   it("switches for the width the window is at, from its button", () => {
+    // A wide window: jsdom's screen is 1024 px, which is narrow to the app.
+    const was = narrowWindow.get();
+    narrowWindow.set(false);
     settings.update({ sidebarRail: undefined });
     render(<Sidebar onSearch={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Collapse the sidebar to icons" }));
     expect(settings.get().sidebarRail).toEqual({ wide: true });
     settings.update({ sidebarRail: undefined });
+    narrowWindow.set(was);
   });
 });
 
