@@ -27,6 +27,7 @@ vi.mock("@tauri-apps/api/webviewWindow", () => ({ getCurrentWebviewWindow: () =>
 import type { InboxItem, ReviewRun, TaskRow } from "./api";
 import { clarifyItem, findTask, Listing, renewArgs, runAction, summaryRunLine, taskLineOut } from "./mcpActions";
 import { settings } from "./store";
+import { narrowWindow } from "./sidebarRail";
 import { focusMode, startFocus } from "./focus";
 import { nav } from "./nav";
 import { imageView } from "./ImageViewer";
@@ -2809,6 +2810,10 @@ describe("MCP actions", () => {
       );
       settings.update({ paneWidths: undefined, resizeLocks: undefined });
       // The sidebar's icon rail, per width as ⌘\ chooses it; the width the window is at says so.
+      // A wide window: jsdom's screen is 1024 px, which is narrow to the app.
+      const wasNarrow = narrowWindow.get();
+      narrowWindow.set(false);
+      onTestFinished(() => narrowWindow.set(wasNarrow));
       expect(await run("settings")).toMatch(
         /- sidebarRail\.wide · Settings › General › Appearance › Sidebar › Icons only on a wide window: false \(the window is wide now, so the sidebar is in full\)/,
       );
