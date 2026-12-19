@@ -145,8 +145,8 @@ Prefer the Apple Development certificate. It has a Team ID, and the Keychain tru
 Releases are signed with a Developer ID Application certificate and notarised, so Gatekeeper opens them without a warning. Setting that up, once per Mac that releases:
 
 1. Xcode → Settings → Accounts → Manage Certificates → + → Developer ID Application (the team's Account Holder only). Check `security find-identity -v -p codesigning` lists it.
-2. Make an app-specific password at account.apple.com (Sign-In and Security), then store it in the keychain as a notarytool profile: `xcrun notarytool store-credentials brainstead --apple-id <Apple ID> --team-id <Team ID>`, which asks for the password.
-3. In `signing.local`, set `APPLE_SIGNING_IDENTITY` to the Developer ID certificate's full name and `NOTARY_PROFILE = brainstead`. `python3 tools/notarize.py check` says whether it's ready.
+2. Make an app-specific password at account.apple.com (Sign-In and Security), then store it in the keychain as a notarytool profile: `xcrun notarytool store-credentials apple-notary --apple-id <Apple ID> --team-id <Team ID>`, which asks for the password.
+3. In `signing.local`, set `APPLE_SIGNING_IDENTITY` to the Developer ID certificate's full name and `NOTARY_PROFILE = apple-notary`. `python3 tools/notarize.py check` says whether it's ready.
 
 Notarising takes a few minutes per submission, twice a release. `make app` and `make install-app` sign with the same certificate but don't notarise: an app built on this Mac isn't quarantined, so Gatekeeper doesn't ask. The Keychain trusts builds by their certificate, so the first build signed with the Developer ID certificate asks for the Teams, Outlook and Slack sign-ins once more, and Full Disk Access is granted again.
 
