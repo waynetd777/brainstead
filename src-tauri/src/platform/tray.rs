@@ -8,17 +8,16 @@
 
 use tauri::AppHandle;
 
-/// What the icon shows: its image, whether that is a template image (drawn in the menu bar's own
-/// colour) and its tooltip.
+/// What the icon shows: its image (on macOS a template image, drawn in the menu bar's own colour)
+/// and its tooltip.
 pub struct TrayLook {
     pub png: &'static [u8],
-    pub template: bool,
     pub tooltip: &'static str,
 }
 
 /// What the icon shows in this state: a run going (`busy`), something waiting (`attention`).
 pub fn tray_icon(busy: bool, attention: bool) -> TrayLook {
-    TrayLook { png: icon_for(busy, attention), template: cfg!(target_os = "macos"), tooltip: tooltip(busy, attention) }
+    TrayLook { png: icon_for(busy, attention), tooltip: tooltip(busy, attention) }
 }
 
 /// The icon for the state. macOS draws template images in the menu bar's own colour, so the

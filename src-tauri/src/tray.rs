@@ -54,8 +54,7 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     let look = platform::tray_icon(busy, attention);
     let icon = tauri::image::Image::from_bytes(look.png)?;
     TrayIconBuilder::with_id(ID)
-        .icon(icon)
-        .icon_as_template(look.template)
+        .icon_templated(icon)
         .tooltip(look.tooltip)
         .on_tray_icon_event(|tray, ev| {
             if let TrayIconEvent::Click { button_state, rect, button, .. } = ev {
@@ -165,8 +164,7 @@ fn show(app: &AppHandle, busy: bool, attention: bool) {
     if let Some(t) = app.tray_by_id(ID) {
         let look = platform::tray_icon(busy, attention);
         if let Ok(img) = tauri::image::Image::from_bytes(look.png) {
-            let _ = t.set_icon(Some(img));
-            let _ = t.set_icon_as_template(look.template);
+            let _ = t.set_icon_templated(Some(img));
         }
         let _ = t.set_tooltip(Some(look.tooltip));
     }
