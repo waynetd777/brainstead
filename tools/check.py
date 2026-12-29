@@ -61,6 +61,13 @@ GROUPS = {
     ],
 }
 
+# The Swift only builds on a Mac, and Windows has neither tool.
+if sys.platform == "darwin":
+    GROUPS["format"] += [
+        (ROOT, "swiftlint lint --strict --quiet", {}),
+        (ROOT, "shellcheck tools/*.sh", {}),
+    ]
+
 lock = threading.Lock()
 failed: list[str] = []
 

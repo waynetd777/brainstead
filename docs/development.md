@@ -29,7 +29,7 @@ Dev processes: `python3 tools/dev_stop.py` (`python` on Windows) lists the dev p
 | `make help` | List the targets |
 | `make check` | In parallel: Rust tests and Clippy (core, MCP, app), TypeScript check, ESLint, Vitest, the tools' Python tests (`tools/*_test.py`), formatting and repo checks (`tools/check.py`; `python3 tools/check.py rust` runs one group). Builds into `src-tauri/target/check`, so `make dev` doesn't block it. ~15 s warm, minutes cold |
 | `make test` | Same as `make check` |
-| `make lint` | Checks only: rustfmt, Clippy (warnings are errors), Prettier, ESLint, stylelint, ruff, licence headers, button tooltips |
+| `make lint` | Checks only: rustfmt, Clippy (warnings are errors), Prettier, ESLint, stylelint, ruff, SwiftLint, shellcheck, licence headers, button tooltips |
 | `make fmt` | Reformat everything; add missing licence headers |
 | `make evals` | Workflow evals with real models on a copy of the fixture vault (`EVALS="help --model …"` picks); writes `src-tauri/target/evals/report.md`. Not in `check` |
 | `make app` | Bump the version and build the .app, signed with `signing.local`'s identity if present |

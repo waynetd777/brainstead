@@ -10,7 +10,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 
 export default tseslint.config(
-  { ignores: ["dist/", "src-tauri/", "node_modules/", "_sift/", "design/", "tools/", "extensions/", ".demo/", ".claude/worktrees/"] },
+  { ignores: ["dist/", "src-tauri/", "node_modules/", "_sift/", "design/", "tools/", ".demo/", ".claude/worktrees/"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -35,6 +35,14 @@ export default tseslint.config(
             "An effect's arrow body is returned and run as its clean-up: put it in braces (or write `return` if a clean-up is meant).",
         },
       ],
+    },
+  },
+  // The browser extensions: pages, content scripts and service workers, with no bundler.
+  {
+    files: ["extensions/**/*.{js,mjs}"],
+    languageOptions: { globals: { ...globals.browser, ...globals.webextensions, ...globals.serviceworker, ...globals.node } },
+    rules: {
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" }],
     },
   },
   // The product page's script runs in the browser.

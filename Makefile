@@ -26,13 +26,15 @@ export APPLE_SIGNING_IDENTITY := $(if $(SIGN_ID),$(SIGN_ID),-)
 check:
 	@python3 tools/check.py
 
-## Formatting (rustfmt, Prettier, ruff), Clippy, ESLint, stylelint, ruff, the licence headers and every button's tooltip, all checked, nothing changed.
+## Formatting (rustfmt, Prettier, ruff), Clippy, ESLint, stylelint, ruff, SwiftLint, shellcheck, the licence headers and every button's tooltip, all checked, nothing changed.
 lint:
 	cd src-tauri && cargo fmt --all --check && CARGO_TARGET_DIR=target/check cargo clippy --workspace --all-targets -- -D warnings
 	npx prettier --check .
 	npx eslint .
 	npx stylelint "src/**/*.css"
 	ruff check && ruff format --check
+	swiftlint lint --strict --quiet
+	shellcheck tools/*.sh
 	python3 tools/license_headers.py --check
 	python3 tools/tooltips.py
 

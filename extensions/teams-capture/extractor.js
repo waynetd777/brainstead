@@ -236,7 +236,7 @@
     //    include the author and timestamp, e.g.
     //    "Maya Patel, Yesterday 09:40 AM, Message from Maya Patel, ...".
     const aria = wrapper.getAttribute("aria-label") ?? "";
-    const m = aria.match(/^(?:Message\s+from\s+|From\s+|Reply\s+from\s+)?([A-Z][\w'.\-]+(?:\s+[A-Z][\w'.\-]+){0,4})(?:,|\s+said|\s+wrote)/);
+    const m = aria.match(/^(?:Message\s+from\s+|From\s+|Reply\s+from\s+)?([A-Z][\w'.-]+(?:\s+[A-Z][\w'.-]+){0,4})(?:,|\s+said|\s+wrote)/);
     if (m) return m[1].trim();
     // 3. Closest preceding entry in the author index. Walk forward
     //    through the document-ordered list; the last one seen before the

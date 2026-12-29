@@ -345,6 +345,7 @@ async function sendToBrainstead(message) {
   } catch (err) {
     throw new Error(
       `Couldn't reach Brainstead. Open Brainstead once so it can register with Chrome, then try again. (${err instanceof Error ? err.message : err})`,
+      { cause: err },
     );
   }
   if (!res?.ok) throw new Error(`Brainstead refused: ${String(res?.message ?? "no answer").slice(0, 200)}`);
