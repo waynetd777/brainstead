@@ -28,6 +28,7 @@ check:
 
 ## Formatting (rustfmt, Prettier, ruff), Clippy, ESLint, stylelint, ruff, SwiftLint, shellcheck, the licence headers and every button's tooltip, all checked, nothing changed.
 lint:
+	node tools/tauri-versions.mjs
 	cd src-tauri && cargo fmt --all --check && CARGO_TARGET_DIR=target/check cargo clippy --workspace --all-targets -- -D warnings
 	npx prettier --check .
 	npx eslint .

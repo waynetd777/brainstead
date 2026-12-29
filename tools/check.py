@@ -52,6 +52,7 @@ GROUPS = {
         (ROOT, f'{PY} -m unittest discover -s tools -p "*_test.py"', {}),
     ],
     "format": [
+        (ROOT, "node tools/tauri-versions.mjs", {}),
         (ROOT, "npx prettier --check --cache .", {}),
         (ROOT, 'npx stylelint "src/**/*.css"', {}),
         (ROOT, "ruff check", {}),
