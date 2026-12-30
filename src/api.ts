@@ -48,7 +48,7 @@ export interface Settings {
   /** Automations: ingest a new source as it arrives (a capture, a file dropped or imported);
    *  and, in the daily check, ingest again the sources that changed since pages cited them. */
   ingestOnArrival?: boolean;
-  /** Teams and Outlook sync is on (Settings › Sync; macOS only). */
+  /** Teams and Outlook sync is on (Settings › Teams, Outlook & Slack; macOS only). */
   syncEnabled?: boolean;
   /** Channel conversation ids chosen to sync (1:1 and group chats always sync). */
   syncChannels?: string[];
@@ -66,6 +66,9 @@ export interface Settings {
   syncInitialDays?: number;
   /** Bring a synced email's attachments into sources/ (PDF and Office files up to 30 MB). On by default. */
   syncMailAttachments?: boolean;
+  /** Phones and tablets may pair and sync, and whether sources/ goes to them (Settings › Mobile sync). */
+  mobileSync?: boolean;
+  mobileSources?: boolean;
   /** After a meeting note is made: ingest it (default on), then move its transcript to the Trash (default on). */
   meetingIngest?: boolean;
   meetingTrash?: boolean;
@@ -434,7 +437,17 @@ export interface Captured {
   backfill?: boolean;
 }
 
-/** The Teams and Outlook sign-in state (Settings › Sync). */
+/** Settings › Mobile sync, but for its two switches. */
+export interface MobileSync {
+  devices: { id: string; name: string; paired: number; seen: number; synced: number }[];
+  /** The pairing code showing, and until when. */
+  code: { digits: string; until: number } | null;
+  /** For a phone that doesn't find this computer. Empty while nothing is listening. */
+  address: string;
+  computer: string;
+}
+
+/** The Teams and Outlook sign-in state (Settings › Teams, Outlook & Slack). */
 /** The Slack sign-in as Settings shows it: nothing secret. `rejected`: workspaces Slack turned it down for. */
 export interface SlackSignIn {
   signedIn: boolean;
@@ -483,7 +496,7 @@ export interface SyncReport {
 export interface SyncPulled {
   items: { kind: string; title: string; date: string; path: string; alreadyHad: boolean }[];
   problems: string[];
-  /** What wasn't read because it's on a skip list (Settings › Sync). */
+  /** What wasn't read because it's on a skip list (Settings › Teams, Outlook & Slack). */
   leftOut?: string[];
   blocked: string | null;
 }
@@ -1581,6 +1594,12 @@ export const api = {
   onCapture: (f: (c: Captured) => void): Promise<UnlistenFn> => listen<Captured>("capture", (e) => f(e.payload)),
   /** A sync pass topped up these email threads with a reply you sent (src-tauri/src/sync/run.rs). */
   onSyncReplied: (f: (paths: string[]) => void): Promise<UnlistenFn> => listen<string[]>("sync-replied", (e) => f(e.payload)),
+  // Phones and tablets (src-tauri/src/mobile.rs).
+  mobileSyncStatus: () => invoke<MobileSync>("mobile_sync_status"),
+  mobileSyncCode: () => invoke<MobileSync>("mobile_sync_code"),
+  mobileSyncCancel: () => invoke<MobileSync>("mobile_sync_cancel"),
+  mobileSyncRemove: (id: string) => invoke<MobileSync>("mobile_sync_remove", { id }),
+  onMobileSyncChanged: (f: () => void): Promise<UnlistenFn> => listen("mobile-sync-changed", f),
   // Teams and Outlook sync (src-tauri/src/sync/). macOS only.
   syncSignInState: () => invoke<SyncSignIn>("sync_sign_in_state"),
   syncSignOut: () => invoke<void>("sync_sign_out"),

@@ -11242,3 +11242,17 @@ html[data-platform="macos"] .shell {
   color: var(--ink3);
   cursor: default;
 }
+
+/* Settings › Mobile sync: the pairing code. */
+.paircode {
+  padding: 16px;
+}
+
+.paircode p {
+  margin: 0 0 10px;
+}
+
+.paircode .digits {
+  font: 600 36px/1.2 var(--mono);
+  letter-spacing: 0.08em;
+}

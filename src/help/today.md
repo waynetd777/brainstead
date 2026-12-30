@@ -50,7 +50,7 @@ The **Daily brief** card, while the brief is on, shows today's or the most recen
 The **Weekly summary** card above it works the same way. Both show when **Brainstead runs the daily and weekly summaries** is on in [Settings › Automations](app:settings/jobs), or when there's a summary to show.
 
 ## See today's meetings
-On macOS and Windows, with Teams and Outlook on in [Settings › Sync](app:settings/sync), an **Upcoming meetings** card lists your remaining Teams meetings for the day, read from your own calendar. From midday it also shows tomorrow's, under a **Tomorrow** heading, so an afternoon glance covers the next morning. It shows the last list it read straight away and changes only when a fresh read of the calendar differs. It's hidden when there are none.
+On macOS and Windows, with Teams and Outlook on in [Settings › Teams, Outlook & Slack](app:settings/sync), an **Upcoming meetings** card lists your remaining Teams meetings for the day, read from your own calendar. From midday it also shows tomorrow's, under a **Tomorrow** heading, so an afternoon glance covers the next morning. It shows the last list it read straight away and changes only when a fresh read of the calendar differs. It's hidden when there are none.
 
 ## Pick up where you left off
 **Continue where you left off** shows up to six notes: unsaved ones first (marked Unsaved, with **Discard**), then notes you opened lately, then notes changed lately here or in another editor. **More in Activity** opens [Activity](app:activity).

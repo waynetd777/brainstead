@@ -19,6 +19,7 @@ mod ingest;
 mod knowledge;
 mod listnotes;
 mod menu;
+mod mobile;
 mod nativehost;
 mod notes;
 mod notify;
@@ -142,6 +143,9 @@ fn settings_write(app: AppHandle, st: State<AppState>, settings: Settings) -> Re
     }
     if let (Some(v), true) = (&next.vault_path, prev.vault_path != next.vault_path) {
         migrate_corrections(v);
+    }
+    if prev.mobile_sync != next.mobile_sync {
+        mobile::start(&app);
     }
     if prev.vault_path != next.vault_path || prev.excluded != next.excluded {
         app.state::<VaultService>().start(&app, next.vault_path.clone(), next.excluded.clone(), false);
@@ -1026,6 +1030,10 @@ pub fn run() {
             notes::sources_import,
             nativehost::capture_status,
             nativehost::capture_reveal,
+            mobile::mobile_sync_status,
+            mobile::mobile_sync_code,
+            mobile::mobile_sync_cancel,
+            mobile::mobile_sync_remove,
             sync::sync_sign_in_state,
             sync::log::sync_log,
             sync::sync_sign_out,
@@ -1300,6 +1308,7 @@ pub fn run() {
                 migrate_corrections(v);
             }
             app.state::<VaultService>().start(app.handle(), s.vault_path, s.excluded, false);
+            app.manage(mobile::new(app.handle()));
             changes::start(app.handle());
             knowledge::watch_health(app.handle());
             if scene().is_none() {
@@ -1307,6 +1316,7 @@ pub fn run() {
                 daily_check::start_scheduler(app.handle());
                 weekprep::start_scheduler(app.handle());
                 updates::start(app.handle(), busy);
+                mobile::start(app.handle());
             }
             Ok(())
         })

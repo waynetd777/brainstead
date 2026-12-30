@@ -80,7 +80,7 @@ export function Note({ at, back }: { at: Place; back: boolean }) {
     <article className="m-note" aria-label={title}>
       <header className="m-notebar">
         {back && (
-          <button type="button" className="m-icon" aria-label="Back" title="Back" onClick={() => nav.back()}>
+          <button type="button" className="m-icon" data-back aria-label="Back" title="Back" onClick={() => nav.back()}>
             <Icon name="back" size={24} />
           </button>
         )}

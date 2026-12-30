@@ -42,7 +42,7 @@ pub struct Outcome {
     pub items: Vec<Item>,
     /// What went wrong.
     pub problems: Vec<String>,
-    /// What wasn't read because it's on a skip list (Settings › Sync): said, but not a problem.
+    /// What wasn't read because it's on a skip list (Settings › Teams, Outlook & Slack): said, but not a problem.
     pub left_out: Vec<String>,
     pub blocked: Option<String>,
 }
@@ -207,15 +207,16 @@ fn pull_chats(p: &Pass, st: &mut state::State, terms: &[String], cutoff_day: &st
 fn chats_left_out(skipped: usize) -> Option<String> {
     match skipped {
         0 => None,
-        1 => Some("Left out, not read: 1 chat on Chats to skip (Settings › Sync)".into()),
-        n => Some(format!("Left out, not read: {n} chats on Chats to skip (Settings › Sync)")),
+        1 => Some("Left out, not read: 1 chat on Chats to skip (Settings › Teams, Outlook & Slack)".into()),
+        n => Some(format!("Left out, not read: {n} chats on Chats to skip (Settings › Teams, Outlook & Slack)")),
     }
 }
 
 /// The same for mail in the days asked for whose sender is on Mail to skip.
 fn mail_left_out(senders: &std::collections::BTreeSet<String>) -> Option<String> {
     let senders: Vec<&str> = senders.iter().map(String::as_str).collect();
-    (!senders.is_empty()).then(|| format!("Left out, not read: mail from {}, on Mail to skip (Settings › Sync)", senders.join(", ")))
+    (!senders.is_empty())
+        .then(|| format!("Left out, not read: mail from {}, on Mail to skip (Settings › Teams, Outlook & Slack)", senders.join(", ")))
 }
 
 /// Whether the mailbox lists a message later than the last one in the thread's source (None: the
@@ -356,15 +357,15 @@ mod tests {
     #[test]
     fn what_the_skip_lists_left_out_is_said() {
         assert_eq!(chats_left_out(0), None);
-        assert_eq!(chats_left_out(1).unwrap(), "Left out, not read: 1 chat on Chats to skip (Settings › Sync)");
-        assert_eq!(chats_left_out(3).unwrap(), "Left out, not read: 3 chats on Chats to skip (Settings › Sync)");
+        assert_eq!(chats_left_out(1).unwrap(), "Left out, not read: 1 chat on Chats to skip (Settings › Teams, Outlook & Slack)");
+        assert_eq!(chats_left_out(3).unwrap(), "Left out, not read: 3 chats on Chats to skip (Settings › Teams, Outlook & Slack)");
         let mut senders = std::collections::BTreeSet::new();
         assert_eq!(mail_left_out(&senders), None);
         senders.insert("offers@shop.example".to_string());
         senders.insert("news@acme.example".to_string());
         assert_eq!(
             mail_left_out(&senders).unwrap(),
-            "Left out, not read: mail from news@acme.example, offers@shop.example, on Mail to skip (Settings › Sync)"
+            "Left out, not read: mail from news@acme.example, offers@shop.example, on Mail to skip (Settings › Teams, Outlook & Slack)"
         );
     }
 

@@ -1,0 +1,28 @@
+---
+title: Settings › Mobile sync
+kind: screen
+screens: [settings/mobile]
+order: 36
+summary: Keep Brainstead on your phone and tablet the same as this computer, over your own network.
+---
+Brainstead on a phone or tablet is a companion to this computer: capture, clear the Inbox, work through tasks and projects, search, and read or share your notes. It keeps a copy of the vault, so it works anywhere, and syncs whenever it's on the same network as this computer.
+
+## Pair a phone or tablet
+1. Turn on **Sync with phones and tablets**.
+2. Press **Pair a phone or tablet**. A six-digit code shows for two minutes.
+3. On the phone or tablet, open Brainstead, tap **Find my computer**, choose this computer and type the code. The first copy takes the longest; keep Brainstead open there until it's done.
+
+If it doesn't find this computer, tap **It isn't here** and type the address shown under the code. Some work and guest networks keep devices apart; syncing then needs another network, such as the phone's own hotspot.
+
+## What syncs
+- Notes, tasks, projects, the wiki and images. **Include sources** adds `sources/`, which is off to begin with because it's usually the largest part of a vault. Turning it off again removes them from the phone at its next sync.
+- What you do on the phone is done here at the next sync, and listed in [Changes](app:review) under the device's name, where you can revert it.
+- This computer's files win. If a task or note was changed here first, the phone's change isn't made, and the phone says so.
+- While Brainstead is read-only, what's done on the phone waits there.
+- Brainstead has to be open on this computer, in the menu bar at least.
+
+## Is it safe?
+Everything sent is encrypted with a key that only the two devices have, agreed when you type the code. Nothing goes through the internet or a server, and this computer answers only addresses on the local network. On the phone or tablet the notes are in Brainstead's own private storage and are left out of its backups.
+
+## Remove a phone or tablet
+**Remove** stops a device from syncing. It can't reach out and delete what's already there: to do that, tap **Unpair** on the device itself, in its sync panel.

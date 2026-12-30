@@ -33,7 +33,7 @@ const SCREENS: Screen[] = [
   "doccheck",
   "compare",
 ];
-const PANES: SettingsPane[] = ["general", "notes", "vault", "assistants", "jobs", "capture", "sync", "permissions", "about"];
+const PANES: SettingsPane[] = ["general", "notes", "vault", "assistants", "jobs", "capture", "sync", "mobile", "permissions", "about"];
 
 describe("help topics", () => {
   it("parses a file", () => {

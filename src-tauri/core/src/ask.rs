@@ -107,7 +107,7 @@ impl Cli {
 /// The MCP server's name, as each CLI is told it.
 pub const MCP_NAME: &str = "brainstead";
 /// Its tools, for the CLIs that list each one (Copilot).
-pub const MCP_TOOLS: [&str; 94] = [
+pub const MCP_TOOLS: [&str; 95] = [
     "search",
     "read_section",
     "backlinks",
@@ -196,6 +196,7 @@ pub const MCP_TOOLS: [&str; 94] = [
     "add_example_notes",
     "capture_extensions",
     "teams_sync",
+    "mobile_sync",
     "pull_teams_outlook",
     "glance",
     "app_status",

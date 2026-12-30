@@ -1060,6 +1060,7 @@ fn the_re_audits_tools_and_arguments_go_to_the_app() {
     for (tool_name, args, action) in [
         ("capture", json!({"kind": "thought", "text": "Ask Lena about the venue"}), "inbox.capture"),
         ("capture_extensions", json!({}), "capture.status"),
+        ("mobile_sync", json!({"action": "pair"}), "mobile.sync"),
         ("glance", json!({}), "glance"),
         ("list_assistants", json!({"look_again": true}), "assistants.found"),
         ("provenance", json!({"source": "sources/Roadmap Update 2026-09-18.md"}), "source.provenance"),

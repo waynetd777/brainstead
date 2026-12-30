@@ -14,6 +14,9 @@
   --m-side: 16px;
   --m-top: env(safe-area-inset-top, 0px);
   --m-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* What the keyboard covers (native/frame.ts). */
+  --m-keys: 0px;
 }
 
 /* The prototype's frames: what the notch and the home bar take. */
@@ -36,7 +39,7 @@ body {
 
 .m-app {
   position: fixed;
-  inset: 0;
+  inset: 0 0 var(--m-keys);
   display: flex;
   flex-direction: column;
   background: var(--ground);
@@ -211,6 +214,11 @@ body {
   padding: 6px 8px calc(var(--m-bottom) + 4px);
   background: var(--side);
   border-top: 1px solid var(--line);
+}
+
+/* The keyboard needs the room. */
+:root[data-keys] .m-app:not(.wide) .m-tabs {
+  display: none;
 }
 
 .wide .m-tabs {
@@ -948,7 +956,7 @@ p.m-meta:empty {
 .m-scrim {
   position: fixed;
   z-index: 40;
-  inset: 0;
+  inset: 0 0 var(--m-keys);
   display: flex;
   align-items: flex-end;
   justify-content: center;

@@ -2,7 +2,7 @@
 title: Settings › Permissions
 kind: screen
 screens: [settings/permissions]
-order: 36
+order: 37
 summary: Whether Brainstead has Full Disk Access.
 ---
 Permissions shows whether Brainstead has Full Disk Access. This is a Mac setting: Windows has no such step, so there is no Permissions pane there. Notifications and automation are asked for when a feature first needs them.

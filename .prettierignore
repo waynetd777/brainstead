@@ -11,3 +11,6 @@ package-lock.json
 .claude/settings.local.json
 .claude/worktrees/
 .impeccable/
+mobile/native/permissions/
+**/gen/
+**/target/

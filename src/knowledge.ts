@@ -61,6 +61,8 @@ export function originLabel(c: ChangeRow): string {
   if (c.origin.kind === "review") return c.origin.label ? reviewLabel(c.origin.label) : "Scheduled run";
   // The user's own move to the Trash, from a screen (core's BY_USER): "You · Inbox".
   if (c.origin.kind === "user") return `You · ${c.origin.label ?? "Brainstead"}`;
+  // Done on a paired phone or tablet (src-tauri/src/mobile.rs): the device's name.
+  if (c.origin.kind === "mobile") return `You · ${c.origin.label ?? "phone or tablet"}`;
   if (c.origin.label) return c.origin.label;
   return c.origin.chat ? "Ask" : "An assistant";
 }

@@ -8,7 +8,8 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Icon } from "../../src/icons";
 import { hideSplash } from "../../src/splash";
-import { COMPUTER, rightCode, setPairing, thisKind } from "./pairing";
+import { said } from "./lab";
+import { find, firstCopy, Found, pair as pairWith, PORT, start, thisKind } from "./link";
 
 type Step = "start" | "looking" | "found" | "address" | "code" | "copying" | "done";
 
@@ -16,32 +17,51 @@ export function Setup() {
   const kind = thisKind();
   const [step, setStep] = useState<Step>("start");
   const [digits, setDigits] = useState("");
-  const [wrong, setWrong] = useState(false);
+  const [wrong, setWrong] = useState<string | null>(null);
   const [part, setPart] = useState(0);
+  const [all, setAll] = useState<Found[]>([]);
+  const [at, setAt] = useState<Found | null>(null);
+  const [busy, setBusy] = useState(false);
+  const computer = at?.name || "your computer";
   useEffect(() => {
     hideSplash();
   }, []);
-  useEffect(() => {
-    if (step !== "looking") return;
-    const t = setTimeout(() => setStep("found"), 1400);
-    return () => clearTimeout(t);
-  }, [step]);
-  useEffect(() => {
-    if (step !== "copying") return;
-    const t = setInterval(() => setPart((n) => Math.min(100, n + 4)), 110);
-    return () => clearInterval(t);
-  }, [step]);
-  if (step === "copying" && part === 100) setStep("done");
 
-  const pair = (e: FormEvent) => {
-    e.preventDefault();
-    if (!rightCode(digits)) {
-      setWrong(true);
-      return setDigits("");
-    }
-    setPairing({ code: null });
+  const look = () => {
+    setStep("looking");
+    find()
+      .catch(() => [] as Found[])
+      .then((f) => {
+        setAll(f);
+        // Unless they went back meanwhile.
+        setStep((s) => (s === "looking" ? "found" : s));
+      });
+  };
+  const choose = (f: Found) => {
+    setAt(f);
+    setDigits("");
+    setWrong(null);
+    setStep("code");
+  };
+  const copy = () => {
+    setWrong(null);
     setPart(0);
     setStep("copying");
+    firstCopy(setPart)
+      .then(() => setStep("done"))
+      .catch((e) => setWrong(said(e)));
+  };
+  const pair = (e: FormEvent) => {
+    e.preventDefault();
+    if (!at || busy) return;
+    setBusy(true);
+    pairWith(at, digits)
+      .then(copy)
+      .catch((e) => {
+        setWrong(said(e));
+        setDigits("");
+      })
+      .finally(() => setBusy(false));
   };
   const back = (to: Step) => (
     <button type="button" className="m-link m-center" title="Go back a step" onClick={() => setStep(to)}>
@@ -58,7 +78,7 @@ export function Setup() {
             <h1>Bring your notes to this {kind}</h1>
             <p>Brainstead on this {kind} works with Brainstead on your computer. Your notes and tasks stay the same on both.</p>
             <p>They sync over your own Wi-Fi, encrypted, and never through the internet.</p>
-            <button type="button" className="m-primary" title="Look for your computer on this Wi-Fi" onClick={() => setStep("looking")}>
+            <button type="button" className="m-primary" title="Look for your computer on this Wi-Fi" onClick={look}>
               Find my computer
             </button>
           </>
@@ -73,19 +93,32 @@ export function Setup() {
         )}
         {step === "found" && (
           <>
-            <h1>Choose your computer</h1>
-            <button type="button" className="m-home" title={`Pair with ${COMPUTER}`} onClick={() => setStep("code")}>
-              <Icon name="laptop" size={20} />
-              <span>{COMPUTER}</span>
-              <Icon name="chevright" size={16} />
-            </button>
+            <h1>{all.length ? "Choose your computer" : "No computer found"}</h1>
+            {!all.length && (
+              <p>
+                Open Brainstead on it and turn on <b>Settings › Mobile sync</b>, on the same Wi-Fi as this {kind}. Some work and guest
+                networks keep devices apart.
+              </p>
+            )}
+            {all.map((f) => (
+              <button type="button" key={`${f.host}:${f.port}`} className="m-home" title={`Pair with ${f.name}`} onClick={() => choose(f)}>
+                <Icon name="laptop" size={20} />
+                <span>{f.name}</span>
+                <Icon name="chevright" size={16} />
+              </button>
+            ))}
+            {!all.length && (
+              <button type="button" className="m-primary" title="Look for your computer again" onClick={look}>
+                Look again
+              </button>
+            )}
             <button
               type="button"
               className="m-link m-center"
               title="Type the computer’s address instead"
               onClick={() => setStep("address")}
             >
-              It isn’t here
+              {all.length ? "It isn’t here" : "Enter its address"}
             </button>
             {back("start")}
           </>
@@ -94,16 +127,19 @@ export function Setup() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              setStep("code");
+              const [host, port] = String(new FormData(e.currentTarget).get("address")).trim().split(":");
+              choose({ name: "", host, port: Number(port) || PORT });
             }}
           >
             <h1>Enter its address</h1>
             <p>Some networks hide computers from phones. Your computer shows its address under the pairing code.</p>
             <input
               className="m-input"
+              name="address"
               aria-label="The computer’s address"
               placeholder="192.168.1.20"
-              inputMode="decimal"
+              autoCapitalize="none"
+              autoCorrect="off"
               required
               autoFocus
             />
@@ -117,28 +153,28 @@ export function Setup() {
           <form onSubmit={pair}>
             <h1>Enter the pairing code</h1>
             <p>
-              On {COMPUTER}, open <b>Settings › Mobile sync</b> and press <b>Pair a phone or tablet</b>. Type the code it shows.
+              On {computer}, open <b>Settings › Mobile sync</b> and press <b>Pair a phone or tablet</b>. Type the code it shows.
             </p>
             <input
               className="m-input m-code"
               aria-label="Pairing code"
-              aria-invalid={wrong}
+              aria-invalid={!!wrong}
               inputMode="numeric"
               autoComplete="one-time-code"
               autoFocus
               placeholder="000000"
               value={digits}
               onChange={(e) => {
-                setWrong(false);
+                setWrong(null);
                 setDigits(e.target.value.replace(/\D/g, "").slice(0, 6));
               }}
             />
             {wrong && (
               <p className="m-wrong" role="alert">
-                That isn’t the code showing now. Check it, or show a new one on your computer.
+                {wrong}
               </p>
             )}
-            <button type="submit" className="m-primary" disabled={digits.length < 6} title="Pair with your computer">
+            <button type="submit" className="m-primary" disabled={digits.length < 6 || busy} title="Pair with your computer">
               Pair
             </button>
             {back("found")}
@@ -152,6 +188,16 @@ export function Setup() {
             <div className="m-progress" role="progressbar" aria-label="Copied" aria-valuemin={0} aria-valuemax={100} aria-valuenow={part}>
               <i style={{ width: `${part}%` }} />
             </div>
+            {wrong && (
+              <>
+                <p className="m-wrong" role="alert">
+                  {wrong}
+                </p>
+                <button type="button" className="m-primary" title="Carry on copying from where it stopped" onClick={copy}>
+                  Carry on
+                </button>
+              </>
+            )}
           </>
         )}
         {step === "done" && (
@@ -161,7 +207,7 @@ export function Setup() {
             <p>
               This {kind} syncs whenever it’s on the same Wi-Fi as your computer. Away from it, what you do waits and goes across later.
             </p>
-            <button type="button" className="m-primary" title="Open Brainstead" onClick={() => setPairing({ [kind]: "paired" })}>
+            <button type="button" className="m-primary" title="Open Brainstead" onClick={start}>
               Start
             </button>
           </>

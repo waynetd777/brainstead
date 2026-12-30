@@ -1,0 +1,10 @@
+{
+  "name": "brainstead-mobile",
+  "private": true,
+  "type": "module",
+  "description": "The mobile app's Tauri project. Its packages are the desktop's, one folder up.",
+  "scripts": {
+    "build": "vite build --config vite.app.config.ts",
+    "tauri": "tauri"
+  }
+}

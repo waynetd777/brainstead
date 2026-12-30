@@ -1,0 +1,25 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Brainstead",
+  "version": "0.1.0",
+  "identifier": "com.wayned.brainstead.mobile",
+  "build": {
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [{ "label": "main", "title": "Brainstead", "width": 420, "height": 860, "url": "app.html" }],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: vault: http://vault.localhost; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app"],
+    "category": "Productivity",
+    "copyright": "Copyright © 2026 Wayne Davies",
+    "icon": ["../../src-tauri/icons/32x32.png", "../../src-tauri/icons/128x128.png", "../../src-tauri/icons/icon.icns", "../../src-tauri/icons/icon.ico"],
+    "android": { "minSdkVersion": 28 },
+    "iOS": { "minimumSystemVersion": "16.0" }
+  }
+}

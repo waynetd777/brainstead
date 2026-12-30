@@ -30,7 +30,7 @@ pub struct Settings {
     pub summaries_here: bool,
     /// When the user does the guided weekly review (Settings › Automations).
     pub weekly_review: brainstead_core::reviews::WeeklyReview,
-    /// Teams and Outlook sync is on (Settings › Sync; macOS only, D-20261025-01).
+    /// Teams and Outlook sync is on (Settings › Teams, Outlook & Slack; macOS only, D-20261025-01).
     pub sync_enabled: bool,
     /// Channel conversation ids the user chose to sync (off by default; 1:1 and group chats always).
     pub sync_channels: Vec<String>,
@@ -56,6 +56,12 @@ pub struct Settings {
     pub sync_initial_days: u32,
     /// Bring email attachments into `sources/` with their thread (`sync::attachments`). On by default.
     pub sync_mail_attachments: bool,
+    /// Phones and tablets may pair and sync (Settings › Mobile sync).
+    #[serde(default)]
+    pub mobile_sync: bool,
+    /// `sources/` goes to them too. Off: it's most of a vault's size.
+    #[serde(default)]
+    pub mobile_sources: bool,
     /// Anything the window keeps that this side doesn't need to know about (sidebar state and the like).
     #[serde(flatten)]
     pub ui: serde_json::Map<String, serde_json::Value>,
@@ -82,6 +88,8 @@ impl Default for Settings {
             slack_channels: Vec::new(),
             sync_initial_days: 7,
             sync_mail_attachments: true,
+            mobile_sync: false,
+            mobile_sources: false,
             ui: Default::default(),
         }
     }

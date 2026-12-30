@@ -4,6 +4,8 @@
 
 // Lint rules for src/styles.css: `make lint` runs this, and Prettier handles layout.
 export default {
+  // Builds, the mobile app's among them.
+  ignoreFiles: ["**/dist/**", "**/target/**", "**/gen/**"],
   extends: ["stylelint-config-standard"],
   rules: {
     // Class names here are short, all-lowercase words (.navi, .srow, .tlspace), not kebab-case.

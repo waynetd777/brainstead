@@ -11,12 +11,12 @@ import { vaultVersion } from "../../src/state";
 import { applyTheme } from "../../src/store";
 import { App } from "./App";
 import { hear } from "./channel";
+import { frame } from "./frame";
 import { followLab } from "./lab";
-import { thisKind, usePairing } from "./pairing";
+import { useLinked } from "./link";
 import { Setup } from "./Setup";
 
-// Which device the frame draws, for the room its notch and home bar take. A real one says so itself.
-document.documentElement.dataset.device = new URLSearchParams(location.search).get("device") ?? "";
+frame();
 
 hear((m) => {
   if (m.type === "changed") vaultVersion.set({ n: vaultVersion.get().n + 1, changes: null });
@@ -25,7 +25,10 @@ hear((m) => {
 followLab();
 /** The app, once this device has been paired. */
 function Root() {
-  return usePairing()[thisKind()] ? <App /> : <Setup />;
+  const linked = useLinked();
+  // The app hasn’t said yet: the splash is still up.
+  if (linked === undefined) return null;
+  return linked ? <App /> : <Setup />;
 }
 
 createRoot(document.getElementById("root")!).render(<Root />);

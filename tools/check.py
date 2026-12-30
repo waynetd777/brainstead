@@ -35,9 +35,13 @@ GROUPS = {
         (TAURI, "cargo test -p brainstead-core", CARGO_ENV),
         (TAURI, "cargo test -p brainstead-mcp", CARGO_ENV),
         (TAURI, "cargo test -p brainstead-mobile-server", CARGO_ENV),
+        (TAURI, "cargo test -p brainstead-sync --all-features", CARGO_ENV),
+        # The mobile app is a workspace of its own; it's compiled by make android-device and ios-device.
+        (ROOT / "mobile" / "src-tauri", "cargo fmt --all --check", {}),
         # The app program's own tests too: on Windows only it gets the manifest the menu code needs.
         (TAURI, "cargo test --lib --bins -p brainstead", CARGO_ENV),
         (TAURI, "cargo clippy --workspace --all-targets -- -D warnings", CARGO_ENV),
+        (TAURI, "cargo clippy -p brainstead-sync --all-features --all-targets -- -D warnings", CARGO_ENV),
     ],
     "tsc": [
         (ROOT, "npx tsc --noEmit -p tsconfig.json", {}),

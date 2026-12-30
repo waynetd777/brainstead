@@ -1,0 +1,43 @@
+[package]
+name = "brainstead-mobile"
+version = "0.1.0"
+description = "Brainstead on a phone or tablet"
+authors = ["Wayne Davies"]
+license = "GPL-3.0-or-later"
+edition = "2021"
+publish = false
+
+[lib]
+name = "brainstead_mobile_lib"
+# staticlib for iOS, cdylib for Android, rlib for the build on the computer used for development.
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+tauri-plugin-brainstead-native = { path = "../native" }
+brainstead-sync = { path = "../../src-tauri/sync", features = ["client"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+percent-encoding = "2"
+
+[workspace]
+
+[profile.release]
+codegen-units = 16
+lto = "thin"
+opt-level = 3
+# Not "abort": wry catches WebKit's exception when it answers a request the web view has dropped, and
+# that needs to unwind through Rust frames (two-edged-sword's lesson on iOS).
+panic = "unwind"
+strip = true
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+opt-level = 2

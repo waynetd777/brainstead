@@ -6,10 +6,7 @@
 // local server (src-tauri/mobile-server), under the desktop's own command names.
 
 import { changed } from "../channel";
-
-/** Commands that change nothing on the phone; the frames read again after any other. */
-const READS =
-  /^(files_list|doc_read|links_resolve|asset_find|search|tasks_all|tasks_query|task_around|projects_list|inbox_list|dataview_\w+|lab_status|lab_desktop_change)$/;
+import { READS } from "../reads";
 
 export async function invoke<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
   // The desktop's settings aren't part of the prototype: a change to one is only kept in the page.

@@ -87,7 +87,7 @@ pub struct Captured {
     /// start — so the Inbox shows when it happened, not when it was captured. None for a button capture.
     #[serde(default, rename = "itemDate")]
     pub item_date: Option<String>,
-    /// Fetched again by a back-fill (Settings › Sync › Fetch again): it waits in the Inbox, with no
+    /// Fetched again by a back-fill (Settings › Teams, Outlook & Slack › Fetch again): it waits in the Inbox, with no
     /// ingest on arrival and no notification, so hundreds of them don't start hundreds of runs.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub backfill: bool,

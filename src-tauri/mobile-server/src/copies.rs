@@ -6,22 +6,14 @@
 //! step with each other (`pull`). They live in one data folder outside the repo, which carries a
 //! marker file so that `clean` can't be pointed at anything else.
 
-use std::collections::BTreeMap;
 use std::fs;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
-use brainstead_core::vault::{mtime_ms, rel_of};
-use walkdir::WalkDir;
+use brainstead_core::vault::mtime_ms;
+use brainstead_sync::files::files;
+pub use brainstead_sync::files::inside;
 
 const MARKER: &str = ".brainstead-mobile";
-
-/// Where a vault-relative path is under `root`; None for one that would lead out of it or into a
-/// dot folder.
-pub fn inside(root: &Path, rel: &str) -> Option<PathBuf> {
-    let p = Path::new(rel);
-    let plain = p.components().all(|c| matches!(c, Component::Normal(n) if !n.to_string_lossy().starts_with('.')));
-    (plain && !rel.is_empty() && !rel.contains('\\')).then(|| root.join(p))
-}
 
 fn real(p: &Path) -> Result<PathBuf, String> {
     p.canonicalize().map_err(|e| format!("Couldn't open {}: {e}", p.display()))
@@ -71,25 +63,6 @@ pub fn clean(data: &Path) -> Result<bool, String> {
     }
     fs::remove_dir_all(data).map_err(|e| format!("Couldn't delete {}: {e}", data.display()))?;
     Ok(true)
-}
-
-/// Every file under `root` by its relative path, without dot files and folders. Links aren't
-/// followed: they could lead out of the vault.
-fn files(root: &Path) -> Result<BTreeMap<String, fs::Metadata>, String> {
-    let mut out = BTreeMap::new();
-    let it = WalkDir::new(root).into_iter().filter_entry(|e| {
-        let n = e.file_name().to_string_lossy();
-        e.depth() == 0 || !(n.starts_with('.') || n == "node_modules")
-    });
-    for e in it {
-        let e = e.map_err(|e| format!("Couldn't list the files: {e}"))?;
-        if e.file_type().is_file() {
-            if let Some(rel) = rel_of(root, e.path()) {
-                out.insert(rel, e.metadata().map_err(|e| e.to_string())?);
-            }
-        }
-    }
-    Ok(out)
 }
 
 /// One file copied with its modification time, which the lists and Search show and sort by.

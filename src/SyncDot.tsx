@@ -5,7 +5,7 @@
 // The top bar's sync dot, for Teams, Outlook and Slack (each when its sync is on): green when they
 // are handing over a live sign-in, amber when something needs the user (gone stale, signed out, an
 // old extension), grey when not signed in. Shown only while a sync is on. Clicking it opens
-// Settings › Sync.
+// Settings › Teams, Outlook & Slack.
 
 import { useEffect, useState } from "react";
 import { api, SlackSignIn, SyncSignIn } from "./api";
@@ -54,7 +54,7 @@ export function SyncDot() {
       type="button"
       className="ibtn syncdot"
       aria-label={text}
-      title={`${text} Click for Settings › Sync.`}
+      title={`${text} Click for Settings › Teams, Outlook & Slack.`}
       onClick={() => nav.go({ screen: "settings", pane: "sync" })}
     >
       <span className={`d ${tone}`} />

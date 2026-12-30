@@ -10,7 +10,19 @@ import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 
 export default tseslint.config(
-  { ignores: ["dist/", "src-tauri/", "node_modules/", "_sift/", "design/", "tools/", ".demo/", ".claude/worktrees/"] },
+  {
+    ignores: [
+      "**/dist/",
+      "**/src-tauri/",
+      "mobile/native/",
+      "node_modules/",
+      "_sift/",
+      "design/",
+      "tools/",
+      ".demo/",
+      ".claude/worktrees/",
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

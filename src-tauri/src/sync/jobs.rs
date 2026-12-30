@@ -2,7 +2,7 @@
 // See LICENSE for the full text.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Sync runs started by hand: Settings › Sync's Sync now and Fetch again, the Sources bar's Sync
+//! Sync runs started by hand: Settings › Teams, Outlook & Slack's Sync now and Fetch again, the Sources bar's Sync
 //! now, and their MCP tools (`teams_sync` now and fetch_again, `pull_teams_outlook`). Each starts
 //! in the background and answers at once with its run id; how it's going and what it did are read
 //! back from here (`sync_jobs`, the `sync-job` event), so a long back-fill never outlasts the wait

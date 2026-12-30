@@ -14,6 +14,7 @@ import { extensionOutdatedText, mailOn, rejectedText, slackRejectedText } from "
 import appIconDark from "../src-tauri/icons/128x128@2x.png";
 import appIconLight from "../src-tauri/icons/about-light.png";
 import { Icon, TrayMark } from "./icons";
+import { MobileSyncPane } from "./MobileSync";
 import { nav, place, SettingsPane } from "./nav";
 import { chooseVault, FullDiskAccessCard, useRecheckOnFocus } from "./Permissions";
 import { lastSeen, useVaultVersion, vaultStatus } from "./state";
@@ -64,7 +65,8 @@ const PANES: [SettingsPane, string, string][] = [
   ["assistants", "AI assistants", "cpu"],
   ["jobs", "Automations", "calendar"],
   ["capture", "Capture extensions", "source"],
-  ["sync", "Sync", "refresh"],
+  ["sync", "Teams, Outlook & Slack", "refresh"],
+  ["mobile", "Mobile sync", "phone"],
   ["permissions", "Permissions", "shield"],
   ["about", "About", "info"],
 ];
@@ -104,6 +106,7 @@ export function SettingsScreen() {
           {pane === "jobs" && <Jobs />}
           {pane === "capture" && <CapturePane />}
           {pane === "sync" && <SyncPane />}
+          {pane === "mobile" && <MobileSyncPane />}
           {pane === "permissions" && <PermissionsPane />}
           {pane === "about" && <About />}
         </div>
@@ -1539,7 +1542,7 @@ const EXTENSIONS: {
     id: "slack-capture",
     ext: "slack",
     name: "Slack sync",
-    what: "Hands your open Slack tab's sign-in to Brainstead for Slack sync (Settings › Sync); it captures nothing itself.",
+    what: "Hands your open Slack tab's sign-in to Brainstead for Slack sync (Settings › Teams, Outlook & Slack); it captures nothing itself.",
   },
 ];
 

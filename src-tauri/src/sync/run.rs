@@ -89,7 +89,7 @@ fn run_inner(data: &Path, from: Option<NaiveDate>) -> Report {
     let s = settings::load(&data.join("settings.json"));
     let vault = s.vault_path.as_deref().filter(|p| !p.trim().is_empty());
     if !s.sync_enabled && !s.mail_on() && !s.sync_slack {
-        r.blocked = Some("Sync is off: switch on Teams, Outlook or Slack in Settings › Sync.".into());
+        r.blocked = Some("Sync is off: switch on Teams, Outlook or Slack in Settings › Teams, Outlook & Slack.".into());
         r.idle = true;
         return r;
     }
@@ -250,7 +250,7 @@ pub(super) fn chat_taken(conv: &fetch::Conv, s: &settings::Settings) -> bool {
     }
 }
 
-/// Whether a chat is on Chats to skip (Settings › Sync): never read, by a pass or by an on-demand
+/// Whether a chat is on Chats to skip (Settings › Teams, Outlook & Slack): never read, by a pass or by an on-demand
 /// pull.
 pub(super) fn chat_skipped(conv_id: &str, s: &settings::Settings) -> bool {
     s.sync_ignore_chats.iter().any(|c| c == conv_id)
@@ -797,7 +797,7 @@ pub fn tell_replied(app: &tauri::AppHandle, r: &Report) {
 }
 
 /// What's wrong with the Teams and Outlook sign-in, for the services switched on, in words; empty
-/// when nothing is (or the sync isn't signed in at all, which Settings › Sync says). Only what has
+/// when nothing is (or the sync isn't signed in at all, which Settings › Teams, Outlook & Slack says). Only what has
 /// lasted (`attention`): a problem that clears by itself within two passes is never told.
 fn sign_in_trouble(st: &auth::SignInState, teams: bool, mail: bool) -> String {
     // The channel list is read only by Settings' picker, not the sync: never worth a notification.

@@ -2,7 +2,7 @@
 title: Settings › About
 kind: screen
 screens: [settings/about]
-order: 37
+order: 38
 summary: The app's version and updates, its data folder, its logs and its licence.
 ---
 About shows which Brainstead you're running and where it keeps its own files. **Website** opens Brainstead's website in your browser. Brainstead › About Brainstead shows the version and the website's address, which you can click, and Help › Brainstead Website opens it too.

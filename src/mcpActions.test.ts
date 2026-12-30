@@ -423,7 +423,7 @@ describe("MCP actions", () => {
     ...over,
   });
 
-  it("fetches again from a day, as Settings › Sync's Fetch again does, and lists what it wrote", async () => {
+  it("fetches again from a day, as Settings › Teams, Outlook & Slack's Fetch again does, and lists what it wrote", async () => {
     answers.sync_start = () => syncJob({});
     answers.sync_jobs = () => [
       syncJob({

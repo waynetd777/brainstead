@@ -174,6 +174,7 @@ export function App() {
               <button
                 type="button"
                 className="m-icon"
+                data-back
                 aria-label={up === "tasks" ? "All lists" : "All projects"}
                 title={up === "tasks" ? "All lists" : "All projects"}
                 onClick={() => nav.go(up)}

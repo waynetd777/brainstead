@@ -1,0 +1,189 @@
+// Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
+// See LICENSE for the full text.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The app's native side on an iPhone or iPad: finding the computer over Bonjour (as Songloft's does),
+// the pairing in the Keychain, and the notes' folder kept private.
+
+import Network
+import Security
+import SwiftRs
+import Tauri
+import UIKit
+import WebKit
+
+class SecretArgs: Decodable {
+  let value: String?
+}
+
+class PathArgs: Decodable {
+  let path: String
+}
+
+struct Found: Encodable {
+  let name: String
+  let host: String
+  let port: Int
+}
+
+/// One search for computers with Brainstead open on this Wi-Fi.
+class Finder {
+  private var browser: NWBrowser?
+  private var conns: [NWConnection] = []
+  private var found: [Found] = []
+  private let q = DispatchQueue(label: "brainstead.finder")
+  /// Called when the first computer's address is known.
+  private var done: (() -> Void)?
+
+  func find(_ cb: @escaping ([Found]) -> Void) {
+    q.async {
+      self.found = []
+      self.conns = []
+      let b = NWBrowser(for: .bonjour(type: "_brainstead._tcp", domain: "local."), using: .tcp)
+      self.browser = b
+      b.stateUpdateHandler = { st in
+        if case .failed(let e) = st { NSLog("brainstead-native: Bonjour browse failed: %@", "\(e)") }
+        if case .waiting(let e) = st { NSLog("brainstead-native: Bonjour browse waiting: %@", "\(e)") }
+      }
+      b.browseResultsChangedHandler = { results, _ in
+        for r in results {
+          guard case .service(let name, _, _, _) = r.endpoint else { continue }
+          if self.conns.contains(where: { $0.endpoint == r.endpoint }) { continue }
+          // Connected to once, to learn the address it resolves to; then closed.
+          let c = NWConnection(to: r.endpoint, using: .tcp)
+          self.conns.append(c)
+          c.stateUpdateHandler = { cs in
+            if case .ready = cs {
+              if case .hostPort(let host, let port)? = c.currentPath?.remoteEndpoint {
+                var h = "\(host)"
+                if let pct = h.firstIndex(of: "%") { h = String(h[..<pct]) }
+                self.found.removeAll { $0.name == name }
+                self.found.append(Found(name: name, host: h, port: Int(port.rawValue)))
+                self.done?()
+                self.done = nil
+              }
+              c.cancel()
+            } else if case .failed = cs {
+              c.cancel()
+            }
+          }
+          c.start(queue: self.q)
+        }
+      }
+      b.start(queue: self.q)
+      // Answered a moment after the first computer is found (others on the network have time to show), or
+      // after six seconds: the first search can wait on the "local network" permission prompt.
+      var answered = false
+      let answer = {
+        if answered { return }
+        answered = true
+        b.cancel()
+        self.conns.forEach { $0.cancel() }
+        cb(self.found)
+      }
+      self.done = { self.q.asyncAfter(deadline: .now() + 1) { answer() } }
+      self.q.asyncAfter(deadline: .now() + 6) { answer() }
+    }
+  }
+}
+
+class BrainsteadNativePlugin: Plugin {
+  /// Each search its own finder, kept until it answers, so two at once don't share one.
+  private var finders: [ObjectIdentifier: Finder] = [:]
+  private weak var web: WKWebView?
+  private var settled = false
+
+  public override func load(webview: WKWebView) {
+    super.load(webview: webview)
+    web = webview
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(settle), name: UIApplication.didBecomeActiveNotification, object: nil)
+    // No rubber-banding of the whole page, and no pinch zoom: the lists scroll, the app doesn't.
+    DispatchQueue.main.async {
+      webview.scrollView.bounces = false
+      webview.scrollView.pinchGestureRecognizer?.isEnabled = false
+      self.settle()
+    }
+  }
+
+  /// Tauri's window starts out taking an iPhone to be on its side, and iOS then opens the share sheet
+  /// as a narrow strip. Putting its contents back in, once it's showing, sets it right (Scrubstime's).
+  @objc private func settle() {
+    guard !settled, let window = web?.window, window.windowScene?.activationState == .foregroundActive else { return }
+    settled = true
+    let root = window.rootViewController
+    window.rootViewController = nil
+    window.rootViewController = root
+    window.makeKeyAndVisible()
+  }
+
+  @objc public func discover(_ invoke: Invoke) {
+    DispatchQueue.main.async {
+      let f = Finder()
+      let key = ObjectIdentifier(f)
+      self.finders[key] = f
+      f.find { found in
+        invoke.resolve(["list": found])
+        DispatchQueue.main.async { self.finders[key] = nil }
+      }
+    }
+  }
+
+  @objc public func deviceName(_ invoke: Invoke) {
+    DispatchQueue.main.async { invoke.resolve(["value": UIDevice.current.name]) }
+  }
+
+  private let item: [String: Any] = [
+    kSecClass as String: kSecClassGenericPassword,
+    kSecAttrService as String: "com.wayned.brainstead.mobile",
+    kSecAttrAccount as String: "pairing",
+  ]
+
+  @objc public func secretGet(_ invoke: Invoke) {
+    var q = item
+    q[kSecReturnData as String] = true
+    var out: CFTypeRef?
+    let st = SecItemCopyMatching(q as CFDictionary, &out)
+    if st == errSecItemNotFound { return invoke.resolve(["value": nil as String?]) }
+    guard st == errSecSuccess, let d = out as? Data else { return invoke.reject("The Keychain couldn't be read (\(st)).") }
+    invoke.resolve(["value": String(data: d, encoding: .utf8)])
+  }
+
+  @objc public func secretSet(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(SecretArgs.self)
+    let gone = SecItemDelete(item as CFDictionary)
+    guard gone == errSecSuccess || gone == errSecItemNotFound else {
+      return invoke.reject("The Keychain couldn't be changed (\(gone)).")
+    }
+    if let v = args.value {
+      var q = item
+      q[kSecValueData as String] = Data(v.utf8)
+      // This device only: not in a backup, nor in iCloud's Keychain.
+      q[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+      let st = SecItemAdd(q as CFDictionary, nil)
+      guard st == errSecSuccess else { return invoke.reject("The Keychain couldn't be changed (\(st)).") }
+    }
+    invoke.resolve()
+  }
+
+  /// What's made in the folder after this is protected the same way.
+  @objc public func protect(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(PathArgs.self)
+    do {
+      try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: args.path)
+      var url = URL(fileURLWithPath: args.path, isDirectory: true)
+      var v = URLResourceValues()
+      v.isExcludedFromBackup = true
+      try url.setResourceValues(v)
+      invoke.resolve()
+    } catch {
+      invoke.reject("The notes' folder couldn't be protected: \(error.localizedDescription)")
+    }
+  }
+}
+
+@_cdecl("init_plugin_brainstead_native")
+// Public, or an optimised build leaves it out.
+public func initPlugin() -> Plugin {
+  return BrainsteadNativePlugin()
+}

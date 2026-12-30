@@ -63,7 +63,7 @@ On Windows, ⌘ is Ctrl, ⌥ is Alt and ⇧ is Shift. Press `?` on any screen, c
 
 <a href="images/index.md#day-to-day"><picture><source media="(prefers-color-scheme: dark)" srcset="images/settings-general-dark.png"><img alt="Settings › General: the switch-over checklist (shown when the previous app's files are in the vault), the menu bar and Open at login, the capture shortcut, your name and appearance" src="images/settings-general-light.png"></picture></a>
 
-Settings (⌘,) has General, Notes, Vault, AI assistants, Automations, Capture extensions, Sync, Permissions (Mac only) and About. Each setting says in a line what it does; its **Learn more** opens the help at the part that explains it, and `?` opens the pane's help.
+Settings (⌘,) has General, Notes, Vault, AI assistants, Automations, Capture extensions, Teams, Outlook & Slack, Mobile sync, Permissions (Mac only) and About. Each setting says in a line what it does; its **Learn more** opens the help at the part that explains it, and `?` opens the pane's help.
 
 **Interface size** (General › Appearance) changes everything in the window together, from 80% to 150% in steps of 10: the sidebar, lists, buttons, dialogs and the text of notes. ⇧⌘= and ⇧⌘- (Ctrl+Shift+= and Ctrl+Shift+- on Windows) do the same from any screen, ⇧⌘0 puts it back to 100%, and the View menu has the three on a Mac. A note's **Text size** (⌘= ⌘- ⌘0, on the note's ⋯ menu) is separate and comes on top: 120% with 18 px text shows a 21.6 px body. The quick capture window stays at 100%. The size is kept for this computer, not in the vault.
 

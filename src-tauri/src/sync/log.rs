@@ -26,7 +26,7 @@ const KEEP: usize = 2000;
 pub struct Pass {
     /// When it ran (local, `YYYY-MM-DDTHH:MM:SS`); the first of a run of repeats.
     pub at: String,
-    /// A back-fill (Settings › Sync › Fetch again): what it wrote waits in the Inbox.
+    /// A back-fill (Settings › Teams, Outlook & Slack › Fetch again): what it wrote waits in the Inbox.
     #[serde(default)]
     pub backfill: bool,
     /// Sources written new (each lands in the Inbox and, with Ingest on arrival, is ingested).

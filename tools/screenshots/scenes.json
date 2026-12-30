@@ -288,6 +288,11 @@
     "pane": "sync"
   },
   {
+    "name": "settings-mobile",
+    "screen": "settings",
+    "pane": "mobile"
+  },
+  {
     "name": "sync-dot",
     "screen": "today",
     "syncDot": "stale"

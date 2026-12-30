@@ -2,7 +2,7 @@
 // See LICENSE for the full text.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The sync (Settings › Sync). Teams and Outlook: reads the user's own chats, meeting transcripts, Inbox mail and calendar
+//! The sync (Settings › Teams, Outlook & Slack). Teams and Outlook: reads the user's own chats, meeting transcripts, Inbox mail and calendar
 //! and writes them into `sources/` through the same path the capture extensions use, so the Inbox
 //! and "Ingest new sources as they arrive" work unchanged (D-20261025-01, D-20261025-02). The
 //! sign-in is handed over by the Teams extension while a Teams tab is open (`auth`); macOS and Windows
@@ -100,7 +100,7 @@ pub fn sync_sign_out() -> Result<(), String> {
     auth::forget_teams()
 }
 
-/// Forgets the Outlook mail sign-in only (Settings › Sync › Outlook › Sign out).
+/// Forgets the Outlook mail sign-in only (Settings › Teams, Outlook & Slack › Outlook › Sign out).
 #[tauri::command]
 pub fn sync_sign_out_outlook() -> Result<(), String> {
     auth::forget_mail()

@@ -243,6 +243,18 @@ pub fn set_in_dock(app: &tauri::AppHandle, shown: bool) {
     let _ = (app, shown);
 }
 
+/// This computer's name as people know it: "Maya's MacBook" on macOS, the PC's name on Windows.
+pub fn computer_name() -> String {
+    #[cfg(windows)]
+    let name = std::env::var("COMPUTERNAME").ok();
+    #[cfg(target_os = "macos")]
+    let name =
+        command("/usr/sbin/scutil").args(["--get", "ComputerName"]).output().ok().map(|o| String::from_utf8_lossy(&o.stdout).into_owned());
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let name = std::fs::read_to_string("/etc/hostname").ok();
+    name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).unwrap_or_else(|| "Your computer".into())
+}
+
 /// Whether macOS opened the app as a login item (the launch event's `keyAELaunchedAsLogInItem`).
 /// False when it can't tell, so the window shows as it always has.
 pub fn launched_at_login() -> bool {

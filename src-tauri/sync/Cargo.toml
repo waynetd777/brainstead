@@ -1,0 +1,40 @@
+[package]
+name = "brainstead-sync"
+version = "0.1.0"
+description = "Mobile sync: pairing, encryption, the phone's actions and the files that follow, for both sides"
+authors = ["Wayne Davies"]
+license = "GPL-3.0-or-later"
+edition = "2021"
+publish = false
+
+[features]
+# The desktop's side: the server, and its announcement on the network.
+host = ["dep:tiny_http", "dep:mdns-sd"]
+# The phone's side.
+client = ["dep:ureq"]
+
+[dependencies]
+brainstead-core = { path = "../core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+walkdir = "2"
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+base64 = "0.23"
+# Pairing with a six-digit code (SPAKE2), then AES-GCM with a key derived by HKDF, at the versions
+# these four agree on.
+spake2 = "0.4"
+aes-gcm = "0.10"
+hkdf = "0.12"
+hmac = "0.12"
+sha2 = "0.10"
+tiny_http = { version = "0.12", optional = true }
+mdns-sd = { version = "0.13", optional = true }
+# Plain HTTP on the local network: what it carries is encrypted here.
+ureq = { version = "2", default-features = false, optional = true }
+
+[dev-dependencies]
+tempfile = "3"
+
+[[test]]
+name = "link"
+required-features = ["host", "client"]

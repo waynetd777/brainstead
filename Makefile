@@ -20,7 +20,7 @@ SIGN_ID  := $(APPLE_SIGNING_IDENTITY)
 # "-" is an ad-hoc signature: an empty identity makes the bundler fail instead.
 export APPLE_SIGNING_IDENTITY := $(if $(SIGN_ID),$(SIGN_ID),-)
 
-.PHONY: check test lint fmt app install-app dmg release dev icons sign-check screenshots evals mobile mobile-clean help
+.PHONY: check test lint fmt app install-app dmg release dev icons sign-check screenshots evals mobile mobile-clean mobile-icons android-device ios-device ios-install help
 
 ## cargo test and Clippy, the TypeScript type-check and ESLint, Vitest, the tools' Python tests (tools/*_test.py), and the formatting and repo checks: side by side (tools/check.py), cargo in its own target folder so make dev doesn't hold it up.
 check:
@@ -139,6 +139,52 @@ mobile:
 ## Delete the copies make mobile keeps.
 mobile-clean:
 	@python3 tools/mobile.py --clean
+
+# The mobile app (mobile/src-tauri). Its Tauri command runs from mobile/, with the desktop's node_modules.
+MOBILE_TAURI = cd mobile && ../node_modules/.bin/tauri
+ANDROID_HOME ?= $(HOME)/Library/Android/sdk
+NDK_HOME ?= $(lastword $(sort $(wildcard $(ANDROID_HOME)/ndk/*)))
+ANDROID_JAVA = $(or $(JAVA_HOME),/Applications/Android Studio.app/Contents/jbr/Contents/Home)
+ANDROID_BUILD_TOOLS = $(lastword $(sort $(wildcard $(ANDROID_HOME)/build-tools/*)))
+ANDROID_APK = mobile/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
+ADB = $(ANDROID_HOME)/platform-tools/adb
+# Your Apple team never goes in the repo: give TEAM=, or keep it in the keychain item brainstead-apple-team-id.
+# The sibling apps' items are used when there's none.
+TEAM ?= $(shell for i in brainstead songloft tes; do security find-generic-password -s $$i-apple-team-id -w 2>/dev/null && break; done)
+IOS_DEVICES = $(or $(DEVICE),$(shell xcrun devicectl list devices 2>/dev/null | awk '/physical/ && /available|connected/ && !/unavailable/ {for (i=1;i<=NF;i++) if ($$i ~ /^[0-9A-F]{8}-[0-9A-F]{16}$$/) print $$i}'))
+
+## The mobile app's icons, from design/icon.png, into its iOS and Android projects.
+mobile-icons:
+	python3 tools/mobile_icons.py
+
+# Signed with this Mac's Android debug key, which is fine for your own devices.
+## Build the mobile app and install it on every Android device connected to adb (DEVICE=<serial> for one).
+android-device:
+	rm -rf mobile/src-tauri/gen/android/app/src/main/assets
+	export ANDROID_HOME="$(ANDROID_HOME)" NDK_HOME="$(NDK_HOME)" JAVA_HOME="$(ANDROID_JAVA)"; \
+	  ($(MOBILE_TAURI) android build --apk --target aarch64 --ci) && \
+	  "$(ANDROID_BUILD_TOOLS)/apksigner" sign --ks $$HOME/.android/debug.keystore --ks-pass pass:android --key-pass pass:android \
+	  --out mobile/src-tauri/target/brainstead.apk $(ANDROID_APK)
+	@for d in $(or $(DEVICE),$$($(ADB) devices | awk 'NR>1 && $$2=="device" {print $$1}')); do \
+	  echo "installing on $$d"; $(ADB) -s $$d install -r mobile/src-tauri/target/brainstead.apk </dev/null || exit 1; done
+
+## Build the mobile app and install it on every iPhone and iPad paired with this Mac (TEAM=<team id>, DEVICE=<udid> for one).
+ios-device:
+	@test -n "$(TEAM)" || (echo "Give TEAM=<your Apple team id>, or keep it in the keychain item brainstead-apple-team-id"; exit 1)
+	@test -n "$(IOS_DEVICES)" || (echo "No iPhone or iPad found: wake it or plug it in, or give DEVICE=<udid> (xcrun devicectl list devices)"; exit 1)
+	rm -rf mobile/src-tauri/gen/apple/assets
+	@cp mobile/src-tauri/gen/apple/brainstead-mobile.xcodeproj/project.pbxproj mobile/src-tauri/target/project.pbxproj.kept
+	@(export APPLE_DEVELOPMENT_TEAM="$(TEAM)"; $(MOBILE_TAURI) ios build --export-method debugging --ci); s=$$?; \
+	  mv mobile/src-tauri/target/project.pbxproj.kept mobile/src-tauri/gen/apple/brainstead-mobile.xcodeproj/project.pbxproj; exit $$s
+	rm -rf mobile/src-tauri/target/ipa && mkdir -p mobile/src-tauri/target/ipa
+	cd mobile/src-tauri/target/ipa && unzip -q ../../gen/apple/build/arm64/*.ipa
+	@$(MAKE) ios-install
+
+## Install the last ios-device build again, on a device that was locked or away (DEVICE=<udid> for one).
+ios-install:
+	@s=0; for d in $(IOS_DEVICES); do echo "installing on $$d"; \
+	  xcrun devicectl device install app --device $$d mobile/src-tauri/target/ipa/Payload/*.app >mobile/src-tauri/target/install.txt 2>&1 \
+	  && echo "installed" || { s=1; echo "not installed: is it unlocked?"; grep -m1 "Reason\|^ERROR" mobile/src-tauri/target/install.txt; }; done; exit $$s
 
 ## List these targets.
 help:

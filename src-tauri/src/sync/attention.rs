@@ -6,7 +6,7 @@
 //! for a moment is tried again at the next pass, and one running out is renewed by the extension
 //! within minutes, so most problems clear by themselves; the top bar's dot and the "Sync needs you"
 //! notification speak up only for one that has been there at every look for `SETTLE_SECS`
-//! (D-20261127-03). Settings › Sync still shows everything as it is.
+//! (D-20261127-03). Settings › Teams, Outlook & Slack still shows everything as it is.
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;

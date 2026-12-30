@@ -2744,9 +2744,47 @@ async function status(): Promise<string> {
     .join("\n");
 }
 
+/** Settings › Mobile sync, doing what the pane does. */
+async function mobileSyncTool(a: Args): Promise<string> {
+  const action = str(a, "action") ?? "get";
+  if (action === "on" || action === "off") {
+    if (action === "off") await api.mobileSyncCancel();
+    settings.update({ mobileSync: action === "on" });
+    return `Mobile sync turned ${action}.`;
+  }
+  if (action === "sources_on" || action === "sources_off") {
+    settings.update({ mobileSources: action === "sources_on" });
+    return action === "sources_on"
+      ? "sources/ goes to phones and tablets from their next sync."
+      : "sources/ stays on this computer; phones and tablets drop their copy at their next sync.";
+  }
+  if (action === "pair") {
+    const s = await api.mobileSyncCode();
+    return `Pairing code ${s.code?.digits}, good for two minutes. On the phone or tablet: open Brainstead, choose ${s.computer} (or enter its address, ${s.address}) and type the code.`;
+  }
+  if (action === "cancel") {
+    await api.mobileSyncCancel();
+    return "The pairing code is put away.";
+  }
+  const s = await api.mobileSyncStatus();
+  if (action === "remove") {
+    const d = s.devices.find((x) => x.id === str(a, "id"));
+    if (!d) throw new Error("id is a paired device's, as action get lists it.");
+    await api.mobileSyncRemove(d.id);
+    return `Removed ${d.name}: it stops syncing. What's already on it stays until it's unpaired there too.`;
+  }
+  const { mobileSync, mobileSources } = settings.get();
+  return [
+    `Mobile sync is ${mobileSync ? "on" : "off"}; sources/ ${mobileSources ? "goes to phones and tablets too" : "stays on this computer"}.`,
+    s.devices.length
+      ? `Paired:\n${s.devices.map((d) => `- ${d.name} (${d.id}), ${d.synced ? `last synced ${new Date(d.synced).toISOString().slice(0, 16).replace("T", " ")} UTC` : "not synced yet"}`).join("\n")}`
+      : "No phone or tablet is paired.",
+  ].join("\n");
+}
+
 /** Settings › Capture extensions, as the pane shows it: the folder the extensions load from, the
  *  browsers that know Brainstead's capture host, and the last captures. */
-/** The sync (Settings › Sync): Teams and Outlook, and Slack, doing what the pane does: read its
+/** The sync (Settings › Teams, Outlook & Slack): Teams and Outlook, and Slack, doing what the pane does: read its
  *  state, run a pass, turn it on or off, choose a channel, or skip a sender. macOS and Windows. */
 async function syncTool(a: Args): Promise<string> {
   const action = str(a, "action") ?? "get";
@@ -2796,7 +2834,7 @@ async function syncTool(a: Args): Promise<string> {
     const from = action === "fetch_again" ? str(a, "from")?.trim() : undefined;
     if (action === "fetch_again" && (!from || !/^\d{4}-\d{2}-\d{2}$/.test(from)))
       throw new Error("from is the first day to fetch Teams and Slack from, as YYYY-MM-DD.");
-    // In the background, as Settings › Sync's buttons run it: a long back-fill would outlast the
+    // In the background, as Settings › Teams, Outlook & Slack's buttons run it: a long back-fill would outlast the
     // bridge's wait (D-20261127-19). A pass done within the grace answers with what it did.
     const j = await api.syncStart(from).catch((e: unknown) => {
       const m = String(e);
@@ -3423,6 +3461,7 @@ const ACTIONS: Record<string, (a: Args, r: McpRequest) => Promise<unknown>> = {
   "source.provenance": provenance,
   "capture.status": captureExtensions,
   sync: syncTool,
+  "mobile.sync": mobileSyncTool,
   "sync.pull": syncPull,
   glance: glanceTool,
   automated: automated,
@@ -4089,11 +4128,13 @@ const settingRows = (): SettingRow[] => [
   ["meetingIngest", "AI assistants", "Ingest a meeting note once it's made", "bool", true],
   ["meetingTrash", "AI assistants", "Then move the transcript to the Trash", "bool", true],
   ["ingestOnArrival", "AI assistants", "Ingest new sources as they arrive", "bool", false],
-  ["syncEnabled", "Sync", "Sync Teams", "bool", false],
-  ["syncOutlook", "Sync", "Sync Outlook mail", "bool", false],
-  ["syncInitialDays", "Sync", "Days of history to load on first sync (0 = no limit)", "number", 7],
-  ["syncMailAttachments", "Sync", "Bring in email attachments", "bool", true],
-  ["syncSlack", "Sync", "Slack sync", "bool", false],
+  ["syncEnabled", "Teams, Outlook & Slack", "Sync Teams", "bool", false],
+  ["syncOutlook", "Teams, Outlook & Slack", "Sync Outlook mail", "bool", false],
+  ["syncInitialDays", "Teams, Outlook & Slack", "Days of history to load on first sync (0 = no limit)", "number", 7],
+  ["syncMailAttachments", "Teams, Outlook & Slack", "Bring in email attachments", "bool", true],
+  ["syncSlack", "Teams, Outlook & Slack", "Slack sync", "bool", false],
+  ["mobileSync", "Mobile sync", "Sync with phones and tablets", "bool", false],
+  ["mobileSources", "Mobile sync", "Include sources", "bool", false],
   ["refreshStale", "AI assistants", "Also refresh pages whose sources changed", "bool", false],
   ["summariesHere", "Automations", "Brainstead runs the daily and weekly summaries", "bool", false],
   ["holdSummaries", "Automations", "Hold the summaries for me", "bool", false],

@@ -1,5 +1,5 @@
 ---
-title: Settings › Sync
+title: Settings › Teams, Outlook & Slack
 kind: screen
 screens: [settings/sync]
 order: 36

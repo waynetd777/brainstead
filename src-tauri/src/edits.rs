@@ -53,6 +53,10 @@ impl From<WriteError> for EditError {
 
 impl EditError {
     /// What went wrong, as the window shows it.
+    pub fn code(&self) -> &str {
+        self.code
+    }
+
     pub fn message(&self) -> &str {
         &self.message
     }
@@ -103,6 +107,12 @@ pub(crate) async fn writing<T: Send + 'static>(f: impl FnOnce() -> Res<T> + Send
         f()
     })
     .await
+}
+
+/// `writing`, for a caller on its own thread.
+pub(crate) fn writing_now<T>(f: impl FnOnce() -> Res<T>) -> Res<T> {
+    let _one = crate::lock(&WRITES);
+    f()
 }
 
 pub fn written(app: &AppHandle, paths: &[PathBuf]) {

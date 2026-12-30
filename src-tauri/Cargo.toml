@@ -9,7 +9,7 @@ edition = "2021"
 rust-version = "1.89"
 
 [workspace]
-members = ["core", "mcp", "evals", "mobile-server"]
+members = ["core", "mcp", "evals", "sync", "mobile-server"]
 
 [lib]
 name = "brainstead_lib"
@@ -26,6 +26,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 brainstead-core = { path = "core" }
+brainstead-sync = { path = "sync", features = ["host"] }
 brainstead-mcp = { path = "mcp" }
 tauri = { version = "2", features = ["protocol-asset", "macos-private-api", "image-png", "tray-icon"] }
 serde = { version = "1", features = ["derive"] }

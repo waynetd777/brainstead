@@ -309,7 +309,7 @@ function SideCard({ title, right, children }: { title: string; right?: React.Rea
   );
 }
 
-/** Today's remaining Teams meetings, from the sync's calendar (Settings › Sync).
+/** Today's remaining Teams meetings, from the sync's calendar (Settings › Teams, Outlook & Slack).
  *  Shows the last read at once and swaps in a fresh read only when it differs, so the card doesn't
  *  vanish or flicker while the calendar is re-read. Nothing shows when there are none, so a quiet
  *  day adds no clutter. */

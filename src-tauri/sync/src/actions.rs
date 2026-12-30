@@ -17,7 +17,7 @@ use brainstead_core::write::{self, Around, FileChange, WriteError};
 use brainstead_core::{frontmatter, projects, trash};
 use serde::{Deserialize, Serialize};
 
-use crate::copies::inside;
+use crate::files::inside;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
