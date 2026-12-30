@@ -19,7 +19,7 @@ use brainstead_core::index::Index;
 use brainstead_core::initiatives::{self, ActionEdit};
 use brainstead_core::tasks::{in_quote, parse_line};
 use brainstead_core::vault::Vault;
-use brainstead_core::write::{self, DateKind, WriteError};
+use brainstead_core::write::{self, Around, DateKind, WriteError};
 use brainstead_core::{filename, inbox, links, projects, read};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -227,7 +227,7 @@ impl Lab {
     fn act(&mut self, label: String, what: What) -> Result<usize, Value> {
         self.state.next += 1;
         let a = Action { id: format!("{}-{}", self.state.made_at, self.state.next), at: now(), label, what };
-        let line = a.apply(&self.phone.root).map_err(write_error)?;
+        let line = a.apply(&self.phone.root, Some(&self.index)).map_err(write_error)?;
         let paths = a.paths();
         self.state.queue.push(a);
         self.keep().map_err(io)?;
@@ -440,6 +440,86 @@ impl Lab {
                 let stem = a.project_path.as_deref().map(|p| filename::stem(p).to_string());
                 let new = write::with_project_link(&t.line_text, stem.as_deref(), |x| mine.iter().any(|l| l == &links::nfc(x)));
                 self.edited(t, vec![new], if stem.is_some() { "Set the project of" } else { "Cleared the project of" })
+            }
+            // Undo of a delete: the desktop's keeps what was round the task (`replace_task`); the
+            // phone's page does.
+            "task_around" => {
+                let t: TaskArgs = take(args)?;
+                let abs = inside(&self.phone.root, &t.path).ok_or_else(|| io("Not a path in the vault."))?;
+                let (lines, _, _) = write::split_lines(&fs::read_to_string(abs).map_err(io)?);
+                let i = write::find_line(&lines, t.line, &t.line_text).ok_or_else(|| io("This task changed. Try again."))?;
+                give(Around { before: i.checked_sub(1).map(|p| lines[p].clone()), after: lines.get(i + 1).cloned() })
+            }
+            "task_put_back" => {
+                #[derive(Deserialize)]
+                struct A {
+                    around: Around,
+                }
+                let (t, a): (TaskArgs, A) = (take(args.clone())?, take(args)?);
+                let label = format!("Put “{}” back", task_name(&t.line_text));
+                self.act(label, What::PutBack { path: t.path, line: t.line, text: t.line_text, around: a.around })?;
+                Ok(Value::Null)
+            }
+            "task_set_effort" => {
+                #[derive(Deserialize)]
+                struct A {
+                    effort: Option<String>,
+                }
+                let (t, a): (TaskArgs, A) = (take(args.clone())?, take(args)?);
+                let effort = a.effort.filter(|e| !e.trim().is_empty());
+                let new = write::with_effort(&t.line_text, effort.as_deref()).map_err(write_error)?;
+                self.edited(t, vec![new], if effort.is_some() { "Set the effort of" } else { "Cleared the effort of" })
+            }
+            "project_set" => {
+                #[derive(Deserialize)]
+                struct A {
+                    path: String,
+                    key: String,
+                    value: Option<String>,
+                }
+                let a: A = take(args)?;
+                let value = a.value.map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
+                let ok = match a.key.as_str() {
+                    "status" => value.as_deref().is_some_and(|v| projects::parse_status(v) == Some(v)),
+                    k => k == "area" || k == "outcome",
+                };
+                if !ok || !projects::is_project_path(&a.path) {
+                    return Err(io("Projects here have a status, area and outcome."));
+                }
+                let was = actions::property(&self.phone.root.join(&a.path), &a.key).map_err(write_error)?;
+                let label = format!("Changed the {} of “{}”", a.key, projects::project_name(&a.path));
+                self.act(label, What::Property { path: a.path, key: a.key, was, value })?;
+                Ok(Value::Null)
+            }
+            "project_rename" => {
+                #[derive(Deserialize)]
+                struct A {
+                    path: String,
+                    to: String,
+                }
+                let a: A = take(args)?;
+                if !projects::is_project_path(&a.path) || !projects::is_project_path(&a.to) {
+                    return Err(io("Not a project note."));
+                }
+                let plan = actions::rename_plan(&self.phone.root, &self.index, &a.path, &a.to).map_err(write_error)?;
+                let mut also: Vec<String> = plan.changes.into_iter().map(|c| c.path).filter(|p| *p != a.path).collect();
+                also.dedup();
+                let label = format!("Renamed “{}” to “{}”", projects::project_name(&a.path), projects::project_name(&a.to));
+                self.act(label, What::Rename { from: a.path, to: a.to, also })?;
+                Ok(Value::Null)
+            }
+            "project_trash" | "project_restore" => {
+                let path = take::<PathArg>(args)?.path;
+                if !projects::is_project_path(&path) {
+                    return Err(io("Not a project note."));
+                }
+                let name = projects::project_name(&path);
+                if cmd == "project_trash" {
+                    self.act(format!("Moved “{name}” to the Trash"), What::Trash { path })?;
+                } else {
+                    self.act(format!("Put “{name}” back"), What::Restore { path })?;
+                }
+                Ok(Value::Null)
             }
             "project_add_task" => {
                 #[derive(Deserialize)]

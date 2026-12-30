@@ -5,7 +5,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TrashEntry } from "../api";
-import { byFile, renamedPath } from "./Rename";
+import { renamedPath } from "./filename";
+import { byFile } from "./Rename";
 import { settings } from "../store";
 
 const entries: TrashEntry[] = [

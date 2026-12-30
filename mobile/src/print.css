@@ -1,0 +1,23 @@
+/* Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later. */
+
+/* See LICENSE for the full text. */
+
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* The PDF's page (print.tsx). Its margins and footer are pdfFooter's (src/notes/actions.ts). */
+@page {
+  size: a4 portrait;
+}
+
+@page wide {
+  size: a4 landscape;
+}
+
+.landscape body {
+  page: wide;
+}
+
+/* The desktop's PDFs come out at this size: WebKit shrinks a printed page by as much. */
+.docsurf {
+  zoom: 0.8;
+}

@@ -585,7 +585,7 @@ body {
 }
 
 /* a note */
-.m-app .m-notebar .m-findbtn {
+.m-app .m-notebar .m-icon:last-child {
   margin: 0 -10px 0 0;
 }
 
@@ -701,11 +701,14 @@ p.m-meta:empty {
 .m-rename {
   display: flex;
   flex: 1;
+  align-items: flex-start;
   gap: 8px;
   min-width: 0;
+  margin-bottom: 16px;
 }
 
-.m-rename input {
+.m-rename input,
+.m-rename textarea {
   flex: 1;
   min-width: 0;
   min-height: 44px;
@@ -1381,4 +1384,129 @@ label.m-field {
   border-radius: 99px;
   background: var(--accent);
   transition: width 0.12s linear;
+}
+
+/* sharing a note */
+.m-shareas {
+  margin: 12px 0 14px;
+}
+
+.m-app .m-shareas button {
+  flex: 1;
+  text-align: center;
+}
+
+.m-pages {
+  display: flex;
+  gap: 12px;
+  height: 300px;
+  padding: 10px;
+  overflow-x: auto;
+  border-radius: 12px;
+  background: var(--sunk);
+  scroll-snap-type: x proximity;
+}
+
+.m-pages.wide {
+  height: 240px;
+}
+
+.m-pages.making canvas {
+  opacity: 0.45;
+}
+
+.m-pages canvas {
+  flex: none;
+  height: 100%;
+  margin: 0 auto;
+  border-radius: 3px;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 22%);
+  scroll-snap-align: center;
+}
+
+.m-app .lookpick {
+  gap: 16px;
+  padding: 0;
+}
+
+.m-app .lookstyles {
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 8px;
+}
+
+.m-app .lookstyles button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 15px;
+}
+
+.m-app .lookstyles button.on {
+  border-color: var(--accent);
+}
+
+.m-app .lookpick .swatches {
+  gap: 14px;
+}
+
+.m-app .lookpick .swatches button {
+  width: 34px;
+  height: 34px;
+}
+
+.m-app .m-iconed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* In reach however far the looks go. */
+.m-sharebar {
+  position: sticky;
+  bottom: calc(-1 * (var(--m-bottom) + 16px));
+  margin: 0 calc(-1 * var(--m-side)) calc(-1 * (var(--m-bottom) + 16px));
+  padding: 4px var(--m-side) calc(var(--m-bottom) + 8px);
+  background: var(--surface);
+}
+
+.wide .m-sharebar {
+  bottom: -20px;
+  margin-bottom: -20px;
+  padding-bottom: 14px;
+}
+
+/* words that open a box to change them */
+.m-app .m-edit {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+
+.m-edit svg {
+  margin-left: 8px;
+  color: var(--ink3);
+  vertical-align: -1px;
+}
+
+.m-app .m-editp {
+  margin-top: 10px;
+}
+
+.m-rename textarea {
+  overflow: hidden;
+  padding: 9px 10px;
+  line-height: 1.4;
+  resize: none;
+}
+
+.m-field .m-rename {
+  margin: 8px 0 0;
+}
+
+.m-app .m-more {
+  margin: -8px 0 16px;
+  padding: 0;
 }

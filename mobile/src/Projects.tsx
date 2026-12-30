@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Projects: the list by area, and one project's page. The order, the flags and which tasks are whose
-// are the desktop's (src/gtd.ts). Making one and changing its status, area or outcome stay there.
+// are the desktop's (src/gtd.ts). Making one from nothing stays there.
 
 import { useState } from "react";
 import { api, ProjectRow } from "../../src/api";
@@ -16,11 +16,10 @@ import { Store, useStore } from "../../src/store";
 import { reportEditError, tasksFailed, useAllTasks } from "../../src/taskModel";
 import { Failed } from "./Lists";
 import { Menu } from "./Menu";
+import { ProjectSheet, Status, STATUSES } from "./ProjectSheet";
 import { TaskRows } from "./TaskRows";
 import { added } from "./tasks";
 
-type Status = ProjectRow["status"];
-const STATUSES: Status[] = ["active", "on-hold", "someday", "done"];
 /** Which are listed; kept while moving about. */
 const shownStatus = new Store<Status>("active");
 
@@ -90,6 +89,7 @@ export function ProjectPage({ path }: { path: string }) {
   const all = useAllTasks();
   const projects = useProjects();
   const failed = useStore(tasksFailed);
+  const [editing, setEditing] = useState(false);
   if (!all || !projects) return null;
   if (failed) return <Failed />;
   const p = projects.find((x) => x.path === path);
@@ -100,11 +100,16 @@ export function ProjectPage({ path }: { path: string }) {
       <div className="m-about">
         {p.outcome && <p>{iconizeEmoji(p.outcome)}</p>}
         <span className="m-meta">
-          {p.status !== "active" && <span>{STATUS_LABEL[p.status]}</span>}
+          <span>{STATUS_LABEL[p.status]}</span>
           {p.area && <span>{p.area}</span>}
           {projectFlag(p) === "quiet" && <span>Quiet for two weeks</span>}
         </span>
+        <button type="button" className="m-chip m-editp" title="Change its name, outcome, area or status" onClick={() => setEditing(true)}>
+          <Icon name="pencil" size={15} />
+          Edit project
+        </button>
       </div>
+      {editing && <ProjectSheet p={p} tasks={t} onClose={() => setEditing(false)} />}
       <h3 className="m-band">
         Next actions <i>{t.next.length}</i>
       </h3>

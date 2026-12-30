@@ -10,8 +10,11 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use brainstead_core::inbox::{self, SCRATCHPAD, TODO_LIST, TODO_TASKS};
-use brainstead_core::projects;
-use brainstead_core::write::{self, FileChange, WriteError};
+use brainstead_core::index::Index;
+use brainstead_core::rename::{self, RenamePlan};
+use brainstead_core::vault::Vault;
+use brainstead_core::write::{self, Around, FileChange, WriteError};
+use brainstead_core::{frontmatter, projects, trash};
 use serde::{Deserialize, Serialize};
 
 use crate::copies::inside;
@@ -53,6 +56,33 @@ pub enum What {
         project: Option<MadeProject>,
         text: String,
         stamp: String,
+    },
+    /// A project's status, area or outcome: `was` is what the phone showed.
+    Property {
+        path: String,
+        key: String,
+        was: Option<String>,
+        value: Option<String>,
+    },
+    /// A note renamed, and the links to it. `also`: the notes that link it, as the phone has them.
+    Rename {
+        from: String,
+        to: String,
+        also: Vec<String>,
+    },
+    Trash {
+        path: String,
+    },
+    /// A deleted task, back between the lines it was between.
+    PutBack {
+        path: String,
+        line: usize,
+        text: String,
+        around: Around,
+    },
+    /// Back from the Trash, where it was.
+    Restore {
+        path: String,
     },
     /// A thought's words changed.
     Rewrite {
@@ -228,6 +258,31 @@ fn unclarify(
     }
 }
 
+/// A note's property as it's written now.
+pub fn property(abs: &Path, key: &str) -> Result<Option<String>, WriteError> {
+    let text = std::fs::read_to_string(abs).map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => WriteError::NotFound("The project's note isn't there any more.".into()),
+        _ => WriteError::Io(e.to_string()),
+    })?;
+    Ok(frontmatter::string(&frontmatter::split(&text).data, key))
+}
+
+/// What renaming it would change, by this vault's index.
+pub fn rename_plan(root: &Path, index: &Index, from: &str, to: &str) -> Result<RenamePlan, WriteError> {
+    let linkers = index.linkers(from).map_err(WriteError::Io)?;
+    rename::plan(root, from, to, &linkers, &resolves(index, from))
+}
+
+fn resolves<'a>(index: &'a Index, path: &'a str) -> impl Fn(&str) -> bool + 'a {
+    move |t| index.resolve(&[t.to_string()]).ok().and_then(|v| v.into_iter().next().flatten()).as_deref() == Some(path)
+}
+
+fn rename_note(root: &Path, index: &Index, from: &str, to: &str) -> Result<(), WriteError> {
+    let plan = rename_plan(root, index, from, to)?;
+    let linkers = index.linkers(from).map_err(WriteError::Io)?;
+    rename::commit(root, &plan, &linkers, &resolves(index, from))
+}
+
 fn note(root: &Path, path: &str) -> Result<PathBuf, WriteError> {
     inside(root, path).ok_or_else(|| WriteError::Invalid("Not a path in the vault.".into()))
 }
@@ -250,6 +305,8 @@ impl Action {
             What::Task { path, .. } | What::Line { path, .. } => vec![path.clone()],
             What::Capture { what, .. } => vec![inbox_file(*what).into()],
             What::Rewrite { .. } => vec![SCRATCHPAD.into()],
+            What::Property { path, .. } | What::Trash { path } | What::Restore { path } | What::PutBack { path, .. } => vec![path.clone()],
+            What::Rename { from, to, also } => [from, to].into_iter().chain(also).cloned().collect(),
             What::Add { to } => vec![to.path.clone()],
             What::Clarify { from, to, project } => {
                 let new = project.as_ref().map(NewProject::path);
@@ -266,8 +323,35 @@ impl Action {
     }
 
     /// Makes the change in the vault at `root`. Returns the line its task is at now (0 without one).
-    pub fn apply(&self, root: &Path) -> Result<usize, WriteError> {
+    /// `index` is the vault's, where there is one: a rename asks it for the links.
+    pub fn apply(&self, root: &Path, index: Option<&Index>) -> Result<usize, WriteError> {
         match &self.what {
+            What::Property { path, key, was, value } => {
+                let abs = note(root, path)?;
+                let now = property(&abs, key)?;
+                if now != *was && now != *value {
+                    return Err(WriteError::Stale(format!("The project's {key} was changed since it was shown.")));
+                }
+                write::set_property(&abs, key, value.as_deref()).map(|_| 0)
+            }
+            What::Rename { from, to, .. } => match index {
+                Some(ix) => rename_note(root, ix, from, to),
+                None => {
+                    let mut ix = Index::open_in_memory().map_err(WriteError::Io)?;
+                    ix.sync(&Vault::new(root.to_path_buf(), Vec::new())).map_err(WriteError::Io)?;
+                    rename_note(root, &ix, from, to)
+                }
+            }
+            .map(|()| 0),
+            What::PutBack { path, line, text, around } => {
+                write::restore_task(&note(root, path)?, *line, &[], text, Some(around)).map(|()| *line)
+            }
+            What::Trash { path } => trash::move_to_trash(root, path, "note").map(|_| 0),
+            What::Restore { path } => {
+                let entry = trash::list(root).into_iter().find(|e| e.original_rel == *path);
+                let entry = entry.ok_or_else(|| WriteError::NotFound("It isn't in the Trash any more.".into()))?;
+                trash::restore(root, &entry.id, None).map(|_| 0)
+            }
             What::Task { path, line, expected, lines } => write::replace_task(&note(root, path)?, *line, expected, lines).map(|(i, _)| i),
             What::Capture { what, text, stamp } => put(root, *what, text, stamp).map(|()| 0),
             What::Add { to } => land(root, to).map(|(i, _)| i),
@@ -306,7 +390,7 @@ impl Ledger {
         if let Some(r) = self.0.get(&a.id) {
             return Ok(r.clone());
         }
-        let problem = match a.apply(desktop) {
+        let problem = match a.apply(desktop, None) {
             Ok(_) => None,
             Err(WriteError::Io(m)) => return Err(m),
             Err(WriteError::Stale(_)) => Some("It was changed on the desktop first, so this was left as the desktop has it.".to_string()),

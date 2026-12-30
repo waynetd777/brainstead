@@ -9,13 +9,15 @@ import { iconizeEmoji } from "../../src/md/fieldEmoji";
 import { fmtShortDate, resolveDateWord } from "../../src/md/dates";
 import { localToday } from "../../src/md/taskQuery";
 import { taskLabel } from "../../src/md/TaskBlock";
-import { fmtEffort } from "../../src/gtd";
+import { effortMinutes } from "../../src/gtd";
 import { openDoc } from "../../src/nav";
-import { canRename, QUICK, wordLabel } from "../../src/TaskList";
+import { canRename, EFFORTS, PRIORITY_CHOICES, priorityOf, QUICK, wordLabel } from "../../src/TaskList";
 import { Calendar } from "./Calendar";
-import { ContextField, ProjectField } from "./Fields";
+import { ContextField, EffortField, ProjectField } from "./Fields";
 import { Sheet } from "./Sheet";
-import { change, rename, setContexts, setProject, setDate, taskWords, tick } from "./tasks";
+import { change, remove, rename, setContexts, setDate, setEffort, setPriority, setProject, taskWords, tick } from "./tasks";
+
+const NAME: Record<TaskDateKind, string> = { due: "due", scheduled: "defer", start: "start", created: "created" };
 
 export function DateRow({
   label,
@@ -41,12 +43,7 @@ export function DateRow({
         <b>{label}</b>
         <span>{value ? fmtShortDate(value) : "Not set"}</span>
         {value && (
-          <button
-            type="button"
-            className="m-link"
-            title={`Clear the ${kind === "due" ? "due" : "defer"} date`}
-            onClick={() => choose(null)}
-          >
+          <button type="button" className="m-link" title={`Clear the ${NAME[kind]} date`} onClick={() => choose(null)}>
             Clear
           </button>
         )}
@@ -71,7 +68,7 @@ export function DateRow({
           type="button"
           className="m-chip"
           aria-expanded={picking}
-          title={`Pick the ${kind === "due" ? "due" : "defer"} date from a calendar`}
+          title={`Pick the ${NAME[kind]} date from a calendar`}
           ref={pick}
           onClick={() => onPicking(!picking)}
         >
@@ -94,7 +91,8 @@ export function DateRow({
   );
 }
 
-function Dates({ t, before }: { t: TaskRow; before?: () => void }) {
+function Dates({ t }: { t: TaskRow }) {
+  const [more, setMore] = useState(false);
   const [picking, setPicking] = useState<TaskDateKind | null>(null);
   const row = (kind: TaskDateKind) => ({
     kind,
@@ -104,7 +102,6 @@ function Dates({ t, before }: { t: TaskRow; before?: () => void }) {
   });
   const choose = (kind: TaskDateKind) => (d: string | null) => {
     setPicking(null);
-    before?.();
     void setDate(t, kind, d);
   };
   if (t.done || t.status === "-") return null;
@@ -112,30 +109,56 @@ function Dates({ t, before }: { t: TaskRow; before?: () => void }) {
     <div className="m-dates">
       <DateRow label="Due" value={t.due} {...row("due")} />
       <DateRow label="Defer until" value={t.scheduled} {...row("scheduled")} />
+      {more ? (
+        <>
+          <DateRow label="Start" value={t.start} {...row("start")} />
+          <DateRow label="Created" value={t.created} {...row("created")} />
+        </>
+      ) : (
+        <button type="button" className="m-link m-more" title="The start and created dates too" onClick={() => setMore(true)}>
+          More dates…
+        </button>
+      )}
     </div>
   );
 }
 
-/** Its project and contexts. A task written in a project's own note is that project's, whatever it links. */
-function Belongs({ t, before }: { t: TaskRow; before?: () => void }) {
+/** Its priority, effort, project and contexts. A task written in a project's own note is that project's, whatever it links. */
+function Details({ t }: { t: TaskRow }) {
   if (t.done || t.status === "-") return null;
   const mine = t.contexts ?? [];
   return (
     <>
+      <div className="m-field" role="group" aria-label="Priority">
+        <b>Priority</b>
+        <div className="m-chips">
+          {PRIORITY_CHOICES.map(([p, label]) => (
+            <button
+              type="button"
+              key={p}
+              className="m-chip"
+              aria-pressed={priorityOf(t) === p}
+              title={p === "none" ? "Take the priority off" : `Set the priority to ${label.toLowerCase()}`}
+              onClick={() => priorityOf(t) !== p && void setPriority(t, p)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
       {t.project !== t.path && (
         <ProjectField
           value={t.project ?? ""}
           onPick={(p) => {
             if (p === (t.project ?? "")) return;
-            before?.();
             void setProject(t, p || null);
           }}
         />
       )}
+      <EffortField value={effortOf(t.effortMin)} onPick={(e) => void setEffort(t, e)} />
       <ContextField
         value={mine}
         onToggle={(c) => {
-          before?.();
           void setContexts(t, mine.includes(c) ? mine.filter((x) => x !== c) : [...mine, c]);
         }}
       />
@@ -143,28 +166,61 @@ function Belongs({ t, before }: { t: TaskRow; before?: () => void }) {
   );
 }
 
-const Effort = ({ t }: { t: TaskRow }) => (t.effortMin == null ? null : <p className="m-meta">Takes about {fmtEffort(t.effortMin)}</p>);
+/** Its effort as the chips have it. */
+const effortOf = (min?: number | null) => (min == null ? null : (EFFORTS.find((e) => effortMinutes(e) === min) ?? `${min}m`));
 
-/** The task's words, and a box to change them in. */
-function Words({ t, editing, onEnd }: { t: TaskRow; editing: boolean; onEnd: () => void }) {
-  if (!editing) return <p className="m-tasktext">{iconizeEmoji(taskWords(t.text))}</p>;
+/** As tall as what's in it. */
+const grow = (box: HTMLTextAreaElement | null) => {
+  if (!box) return;
+  box.style.height = "auto";
+  box.style.height = `${box.scrollHeight + box.offsetHeight - box.clientHeight}px`;
+};
+
+/** The task's words; tapped, a box to change them in. */
+function Words({ t }: { t: TaskRow }) {
+  /** The line being changed: another task shown in its place isn't. */
+  const [at, setAt] = useState<string | null>(null);
+  const onEnd = () => setAt(null);
+  const words = iconizeEmoji(taskWords(t.text));
+  if (!canRename(t)) return <p className="m-tasktext">{words}</p>;
+  if (at !== t.lineText)
+    return (
+      <button
+        type="button"
+        className="m-tasktext m-edit"
+        title="Change the task’s words; its dates and tags stay"
+        onClick={() => setAt(t.lineText)}
+      >
+        {words}
+        <Icon name="pencil" size={15} />
+      </button>
+    );
   return (
     <form
       className="m-rename"
       onSubmit={(e) => {
         e.preventDefault();
-        const to = String(new FormData(e.currentTarget).get("words"));
+        const to = String(new FormData(e.currentTarget).get("words")).replace(/\s*[\r\n]+\s*/g, " ");
         onEnd();
         void rename(t, to);
       }}
     >
-      <input
+      <textarea
         name="words"
         aria-label="The task’s words"
         autoFocus
+        rows={1}
         enterKeyHint="done"
         defaultValue={taskLabel(t.text)}
+        ref={grow}
+        onFocus={(e) => e.currentTarget.setSelectionRange(e.currentTarget.value.length, e.currentTarget.value.length)}
+        onInput={(e) => grow(e.currentTarget)}
         onKeyDown={(e) => {
+          // A task is one line, so Enter saves it.
+          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            e.currentTarget.form!.requestSubmit();
+          }
           if (e.key !== "Escape") return;
           e.stopPropagation();
           onEnd();
@@ -177,14 +233,12 @@ function Words({ t, editing, onEnd }: { t: TaskRow; editing: boolean; onEnd: () 
   );
 }
 
-/** What else can be done to it: the desktop's own changes, the ones worth making away from it. */
-function Actions({ t, before, onRename }: { t: TaskRow; before?: () => void; onRename: () => void }) {
+/** What else can be done to it: the desktop's own changes, but Update…, which needs an assistant. */
+function Actions({ t }: { t: TaskRow }) {
   const waiting = t.tags.includes("waiting-for");
   const off = t.status === "-";
-  const act = (how: "cancel" | "reopen" | "waiting") => () => {
-    before?.();
-    void change(t, how);
-  };
+  const going = t.status === "/";
+  const act = (how: "cancel" | "reopen" | "start" | "waiting") => () => void change(t, how);
   if (t.done && !off) return null;
   return (
     <div className="m-chips m-actions" role="group" aria-label="Actions">
@@ -200,10 +254,16 @@ function Actions({ t, before, onRename }: { t: TaskRow; before?: () => void; onR
           Waiting for someone
         </button>
       )}
-      {canRename(t) && (
-        <button type="button" className="m-chip" title="Change the task’s words; its dates and tags stay" onClick={onRename}>
-          <Icon name="pencil" size={15} />
-          Rename
+      {!off && (
+        <button
+          type="button"
+          className="m-chip"
+          aria-pressed={going}
+          title={going ? "Back to to-do: it isn’t in progress" : "Mark it in progress"}
+          onClick={act(going ? "reopen" : "start")}
+        >
+          <Icon name="play" size={15} />
+          In progress
         </button>
       )}
       <button
@@ -214,6 +274,10 @@ function Actions({ t, before, onRename }: { t: TaskRow; before?: () => void; onR
       >
         <Icon name={off ? "refresh" : "cancelled"} size={15} />
         {off ? "Reopen" : "Cancel task"}
+      </button>
+      <button type="button" className="m-chip" title="Take it out of its note; Undo puts it back" onClick={() => void remove(t)}>
+        <Icon name="trash" size={15} />
+        Delete
       </button>
     </div>
   );
@@ -257,16 +321,14 @@ function DoneButton({ t, before }: { t: TaskRow; before?: () => void }) {
   );
 }
 
-/** One task on a phone: its whole text, its dates, and the note it's in. */
+/** One task on a phone: all of it, to change. It stays open until it's done with. */
 export function TaskSheet({ t, onClose }: { t: TaskRow; onClose: () => void }) {
-  const [editing, setEditing] = useState(false);
   return (
     <Sheet label="Task" onClose={onClose}>
-      <Words t={t} editing={editing} onEnd={onClose} />
-      <Effort t={t} />
-      <Dates t={t} before={onClose} />
-      <Belongs t={t} before={onClose} />
-      <Actions t={t} before={onClose} onRename={() => setEditing(true)} />
+      <Words t={t} />
+      <Dates t={t} />
+      <Details t={t} />
+      <Actions t={t} />
       <LivesIn t={t} before={onClose} />
       <DoneButton t={t} before={onClose} />
     </Sheet>
@@ -275,19 +337,16 @@ export function TaskSheet({ t, onClose }: { t: TaskRow; onClose: () => void }) {
 
 /** The same beside the list on a tablet. Its note takes its place when opened. */
 export function TaskPane({ t }: { t: TaskRow }) {
-  /** The task whose words are being changed: another one chosen isn't. */
-  const [editing, setEditing] = useState<string | null>(null);
   return (
     <div className="m-taskpane">
       <section className="m-taskhead" aria-label="Task">
         <div className="m-taskline">
-          <Words key={t.lineText} t={t} editing={editing === t.lineText} onEnd={() => setEditing(null)} />
+          <Words t={t} />
           <DoneButton t={t} />
         </div>
-        <Effort t={t} />
         <Dates t={t} />
-        <Belongs t={t} />
-        <Actions t={t} onRename={() => setEditing(t.lineText)} />
+        <Details t={t} />
+        <Actions t={t} />
         <LivesIn t={t} />
       </section>
     </div>

@@ -2658,6 +2658,12 @@ html[data-platform="windows"] .scrim.mfull {
   border: 1px solid var(--line);
   border-radius: 8px;
 }
+
+@media print {
+  .mermaid .mzoom {
+    display: none;
+  }
+}
 .mermaid-source {
   font: var(--fs-sm) var(--mono);
   white-space: pre-wrap;

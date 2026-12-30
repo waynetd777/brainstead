@@ -56,3 +56,10 @@ export function composeFilename(n: { type?: string | null; title: string; date?:
   if (date) s += ` - ${date}`;
   return s + ext;
 }
+
+/** The vault path a rename to these parts gives, keeping the folder and extension. */
+export function renamedPath(path: string, n: { type: string; title: string; date: string }): string {
+  const ext = /\.txt$/i.test(path) ? ".txt" : ".md";
+  const name = /\.(md|txt)$/i.test(path) ? composeFilename(n, ext) : n.title.trim();
+  return name ? folderOf(path) + name : "";
+}

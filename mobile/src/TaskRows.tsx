@@ -13,12 +13,11 @@ import { say } from "./channel";
 import { useStore } from "../../src/store";
 import { useMedia, WIDE } from "./media";
 import { chosenTask, taskWords, tick } from "./tasks";
-import { TaskSheet } from "./TaskSheet";
 
 /** When a tick is seen before its row goes. */
 const SEEN_MS = 350;
 
-/** Tasks to tick. Tapped, one shows its details: beside the list on a tablet, in a sheet on a phone. */
+/** Tasks to tick. Tapped, one shows its details: beside the list on a tablet, in a sheet on a phone (App). */
 export function TaskRows({
   rows,
   hideProject,
@@ -31,7 +30,6 @@ export function TaskRows({
   onOpen?: (t: TaskRow) => void;
   isChosen?: (t: TaskRow) => boolean;
 }) {
-  const [open, setOpen] = useState<TaskRow | null>(null);
   const wide = useMedia(WIDE);
   const chosen = useStore(chosenTask);
   return (
@@ -46,13 +44,11 @@ export function TaskRows({
             onOpen={() => {
               say({ type: "target", target: { path: t.path, line: t.line, lineText: t.lineText, name: taskWords(t.text) } });
               if (onOpen) onOpen(t);
-              else if (wide) chosenTask.set({ path: t.path, line: t.line, lineText: t.lineText });
-              else setOpen(t);
+              else chosenTask.set({ path: t.path, line: t.line, lineText: t.lineText });
             }}
           />
         ))}
       </ul>
-      {open && !wide && <TaskSheet t={open} onClose={() => setOpen(null)} />}
     </>
   );
 }

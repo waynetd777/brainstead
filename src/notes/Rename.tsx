@@ -17,14 +17,7 @@ import { Dialog, useDebounced } from "../ui";
 import { moveDocLook } from "../docLook";
 import { errText } from "./actions";
 import { closeNoteDialog } from "./dialogs";
-import { composeFilename, folderOf, parseName } from "./filename";
-
-/** The vault path a rename to these parts gives, keeping the folder and extension. */
-export function renamedPath(path: string, n: { type: string; title: string; date: string }): string {
-  const ext = /\.txt$/i.test(path) ? ".txt" : ".md";
-  const name = /\.(md|txt)$/i.test(path) ? composeFilename(n, ext) : n.title.trim();
-  return name ? folderOf(path) + name : "";
-}
+import { parseName, renamedPath } from "./filename";
 
 /** The plan's changes by file, in the order Rust gave them. */
 export function byFile(plan: RenamePlan): [string, RenamePlan["changes"]][] {

@@ -12,6 +12,7 @@ import { useVaultVersion } from "../../src/state";
 import { say } from "./channel";
 import { FindInNote } from "./FindInNote";
 import { said } from "./lab";
+import { ShareSheet } from "./Share";
 import { tick } from "./tasks";
 
 /** A note to read. Its tasks can be ticked; nothing else about it changes here. */
@@ -23,6 +24,7 @@ export function Note({ at, back }: { at: Place; back: boolean }) {
   const page = useRef<HTMLDivElement>(null);
   /** The note being searched: another one opened closes the bar. */
   const [finding, setFinding] = useState<string | null>(null);
+  const [sharing, setSharing] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
     api
@@ -95,7 +97,19 @@ export function Note({ at, back }: { at: Place; back: boolean }) {
             <Icon name="search" size={22} />
           </button>
         )}
+        {readable && (
+          <button
+            type="button"
+            className="m-icon"
+            aria-label="Share this note"
+            title="Share this note as a PDF or markdown"
+            onClick={() => setSharing(path)}
+          >
+            <Icon name="share" size={22} />
+          </button>
+        )}
       </header>
+      {shown && sharing === path && <ShareSheet path={path} title={title} content={shown.content} onClose={() => setSharing(null)} />}
       {readable && finding === path && <FindInNote key={path} page={page} onClose={() => setFinding(null)} />}
       {row >= 0 && <style>{`.m-note li[data-line="${row}"] { border-radius: 8px; background: var(--accent-soft); }`}</style>}
       <div className="m-scroll" ref={page}>

@@ -6,10 +6,11 @@
 // src/tasksq/edits.ts), so a repeating task behaves the same on both; only Undo is the phone's,
 // as the desktop's is kept by the app itself.
 
+import { invoke } from "@tauri-apps/api/core";
 import moment from "moment";
 import { api, TaskDateKind, TaskRow } from "../../src/api";
 import { fmtShortDate } from "../../src/md/dates";
-import { projectName } from "../../src/gtd";
+import { effortMinutes, fmtEffort, projectName } from "../../src/gtd";
 import { plainText } from "../../src/md/plainText";
 import { localToday } from "../../src/md/taskQuery";
 import { withoutFields } from "../../src/taskFields";
@@ -17,6 +18,8 @@ import { taskLabel } from "../../src/md/TaskBlock";
 import { TASK_DATE_RE } from "../../src/taskDates";
 import { changeTaskEdit, reportEditError, retitled, toggleTaskEdit } from "../../src/taskModel";
 import { completion, inQuote } from "../../src/tasksq/edits";
+import { PriorityName } from "../../src/tasksq/fields";
+import { PRIORITY_LABEL } from "../../src/tasksq/task";
 import { Store } from "../../src/store";
 import { toast } from "../../src/Toast";
 
@@ -86,22 +89,63 @@ export async function tick(t: TaskRef, to: boolean): Promise<boolean> {
   }
 }
 
+const DATED: Record<TaskDateKind, [set: string, cleared: string]> = {
+  due: ["Due", "No due date"],
+  scheduled: ["Deferred to", "No longer deferred"],
+  start: ["Starts", "No start date"],
+  created: ["Created", "No created date"],
+};
+
 export async function setDate(t: TaskRow, kind: TaskDateKind, date: string | null) {
   try {
     const r = await api.taskSetDate(t, kind, date);
-    const what = kind === "due" ? "Due" : "Deferred to";
-    done(date ? `${what} ${fmtShortDate(date)}` : kind === "due" ? "No due date" : "No longer deferred", t, r.line, [r.lineText]);
+    done(date ? `${DATED[kind][0]} ${fmtShortDate(date)}` : DATED[kind][1], t, r.line, [r.lineText]);
   } catch (e) {
     reportEditError(e);
   }
 }
 
-const SAID = { cancel: "Cancelled", reopen: "Open again", waiting: "Waiting for someone" };
+const SAID = { cancel: "Cancelled", reopen: "Open again", start: "In progress", waiting: "Waiting for someone" };
 
 export async function change(t: TaskRow, how: keyof typeof SAID) {
   try {
     const r = await changeTaskEdit(t, how);
     done(how === "waiting" && t.tags.includes("waiting-for") ? "No longer waiting for it" : SAID[how], t, r.line, [r.lineText]);
+  } catch (e) {
+    reportEditError(e);
+  }
+}
+
+export async function setPriority(t: TaskRow, priority: PriorityName) {
+  try {
+    const r = await changeTaskEdit(t, { priority });
+    done(priority === "none" ? "No priority" : `${PRIORITY_LABEL[priority]} priority`, t, r.line, [r.lineText]);
+  } catch (e) {
+    reportEditError(e);
+  }
+}
+
+export async function setEffort(t: TaskRow, effort: string | null) {
+  try {
+    const r = await api.taskSetEffort(t, effort);
+    done(effort ? `Takes ${fmtEffort(effortMinutes(effort) ?? 0)}` : "No effort", t, r.line, [r.lineText]);
+  } catch (e) {
+    reportEditError(e);
+  }
+}
+
+/** Takes the task out of its note. Undo puts it back between the lines it was between. */
+export async function remove(t: TaskRow) {
+  const at = { path: t.path, line: t.line, lineText: t.lineText };
+  try {
+    const around = await invoke("task_around", at);
+    const r = await changeTaskEdit(t, "delete");
+    chosenTask.set(null);
+    toast(
+      "Deleted",
+      { label: "Undo", run: () => void invoke("task_put_back", { ...at, line: r.line, around }).catch(reportEditError) },
+      "ok",
+    );
   } catch (e) {
     reportEditError(e);
   }

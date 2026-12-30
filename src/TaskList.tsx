@@ -277,7 +277,7 @@ export const QUICK: Record<TaskDateKind, string[]> = {
 };
 export const wordLabel = (w: string) => (w === "next week" ? "Next week" : w === "+2w" ? "2 weeks" : w[0].toUpperCase() + w.slice(1));
 
-const PRIORITY_CHOICES: [PriorityName, string][] = [
+export const PRIORITY_CHOICES: [PriorityName, string][] = [
   ["none", "None"],
   ["lowest", "Lowest"],
   ["low", "Low"],
@@ -285,7 +285,7 @@ const PRIORITY_CHOICES: [PriorityName, string][] = [
   ["high", "High"],
   ["highest", "Highest"],
 ];
-const priorityOf = (t: TaskRow) => parseTask(t.lineText)?.priority ?? "none";
+export const priorityOf = (t: TaskRow) => parseTask(t.lineText)?.priority ?? "none";
 
 /** A field the row's chips, the ⋯ menu's More… and the task pane each edit, with the same quick
  *  picks from the sections below, so the three can't drift. */

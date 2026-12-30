@@ -404,3 +404,115 @@ fn an_initiatives_action_is_marked_on_its_page() {
     assert_eq!(get(&mut lab).unwrap()["text"], "Book the big hall");
     assert_eq!(f.desktop(page), before.replace("the hall [owner:: me]", "the big hall [owner:: me] [status:: open]"));
 }
+
+fn project(lab: &mut Lab, path: &str) -> Option<Value> {
+    let all = lab.call("projects_list", json!({})).unwrap();
+    all.as_array().unwrap().iter().find(|p| p["path"] == path).cloned()
+}
+
+#[test]
+fn a_projects_details_change_on_both_sides() {
+    let f = fixture();
+    let mut lab = f.open();
+    let path = "Project. Orbit App launch.md";
+    let before = f.desktop(path);
+    let was = project(&mut lab, path).unwrap();
+    for (key, value) in [("status", "on-hold"), ("area", "Personal"), ("outcome", "It: is out")] {
+        lab.call("project_set", json!({ "path": path, "key": key, "value": value })).unwrap();
+        assert_eq!(project(&mut lab, path).unwrap()[key], value);
+        assert_eq!(f.desktop(path), f.phone(path));
+        lab.call("project_set", json!({ "path": path, "key": key, "value": was[key] })).unwrap();
+    }
+    assert_eq!(f.desktop(path), before);
+    assert!(lab.call("project_set", json!({ "path": path, "key": "status", "value": "lost" })).is_err());
+    assert!(lab.call("project_set", json!({ "path": path, "key": "tags", "value": "x" })).is_err());
+    // Changed on the desktop first: its value stays, and the phone says so.
+    lab.call("lab_offline", json!({ "on": true })).unwrap();
+    lab.call("project_set", json!({ "path": path, "key": "area", "value": "Mine" })).unwrap();
+    let theirs = sides(&f.data).1.join(path);
+    fs::write(&theirs, before.replace("area: Work", "area: Theirs")).unwrap();
+    lab.call("lab_offline", json!({ "on": false })).unwrap();
+    assert_eq!(project(&mut lab, path).unwrap()["area"], "Theirs");
+    assert_eq!(lab.call("lab_status", json!({})).unwrap()["problems"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn a_project_renamed_takes_its_links_along_and_comes_back() {
+    let f = fixture();
+    let mut lab = f.open();
+    let (path, to) = ("Project. Orbit App launch.md", "Project. Orbit App go-live.md");
+    let all = |root: &Path| -> Vec<(String, String)> {
+        let mut v: Vec<_> = WalkDir::new(root)
+            .into_iter()
+            .flatten()
+            .filter(|e| e.path().extension().is_some_and(|x| x == "md"))
+            .map(|e| (e.path().strip_prefix(root).unwrap().display().to_string(), fs::read_to_string(e.path()).unwrap()))
+            .collect();
+        v.sort();
+        v
+    };
+    let before = all(&sides(&f.data).1);
+    let was = project(&mut lab, path).unwrap();
+    lab.call("lab_offline", json!({ "on": true })).unwrap();
+    lab.call("project_rename", json!({ "path": path, "to": to })).unwrap();
+    lab.call("project_add_task", json!({ "path": to, "text": "After the rename", "heading": "Next actions" })).unwrap();
+    lab.call("lab_offline", json!({ "on": false })).unwrap();
+    let now = project(&mut lab, to).unwrap();
+    assert_eq!(now["links"], was["links"]);
+    assert_eq!(now["next"].as_u64(), was["next"].as_u64().map(|n| n + 1));
+    assert!(project(&mut lab, path).is_none() && !sides(&f.data).1.join(path).exists());
+    assert_eq!(all(&sides(&f.data).1), all(&sides(&f.data).0));
+    assert!(lab.call("project_rename", json!({ "path": to, "to": "Project. Garden.md" })).is_err());
+    let text = f.phone(to);
+    let line = text.lines().position(|l| l == "- [ ] After the rename").unwrap();
+    lab.call("task_replace", json!({ "path": to, "line": line, "lineText": "- [ ] After the rename", "lines": [], "label": "Deleted" }))
+        .unwrap();
+    lab.call("project_rename", json!({ "path": to, "to": path })).unwrap();
+    assert_eq!(all(&sides(&f.data).1), before);
+}
+
+#[test]
+fn a_project_goes_to_the_trash_and_back() {
+    let f = fixture();
+    let mut lab = f.open();
+    let path = "Project. Garden.md";
+    let before = f.desktop(path);
+    lab.call("project_trash", json!({ "path": path })).unwrap();
+    assert!(project(&mut lab, path).is_none());
+    assert!(!sides(&f.data).1.join(path).exists() && !sides(&f.data).0.join(path).exists());
+    lab.call("project_restore", json!({ "path": path })).unwrap();
+    assert_eq!((f.desktop(path), f.phone(path)), (before.clone(), before));
+    assert!(project(&mut lab, path).is_some());
+}
+
+#[test]
+fn a_tasks_effort_is_set_and_cleared() {
+    let f = fixture();
+    let mut lab = f.open();
+    let path = "Project. Garden.md";
+    let text = f.phone(path);
+    let (line, was) = text.lines().enumerate().find(|(_, l)| l.starts_with("- [ ] ")).unwrap();
+    let r = lab.call("task_set_effort", json!({ "path": path, "line": line, "lineText": was, "effort": "2h" })).unwrap();
+    assert!(r["lineText"].as_str().unwrap().contains("[effort:: 2h]") && f.desktop(path).contains(r["lineText"].as_str().unwrap()));
+    let r = lab.call("task_set_effort", json!({ "path": path, "line": line, "lineText": r["lineText"], "effort": null })).unwrap();
+    assert!(!r["lineText"].as_str().unwrap().contains("effort"));
+}
+
+#[test]
+fn a_deleted_task_goes_back_where_it_was() {
+    let f = fixture();
+    let mut lab = f.open();
+    let before = f.desktop(PROJECT);
+    let (line, was) = before.lines().enumerate().find(|(_, l)| l.starts_with("- [ ] ")).unwrap();
+    let task = json!({ "path": PROJECT, "line": line, "lineText": was });
+    let with = |extra: Value| {
+        let mut v = task.clone();
+        v.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        v
+    };
+    let around = lab.call("task_around", task.clone()).unwrap();
+    lab.call("task_replace", with(json!({ "lines": [], "label": "Deleted" }))).unwrap();
+    assert!(!f.desktop(PROJECT).contains(was) && !f.phone(PROJECT).contains(was));
+    lab.call("task_put_back", with(json!({ "around": around }))).unwrap();
+    assert_eq!((f.desktop(PROJECT), f.phone(PROJECT)), (before.clone(), before));
+}

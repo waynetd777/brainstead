@@ -31,6 +31,7 @@ function Frame({ id, room, tall }: { id: Device; room: number; tall: number }) {
   return (
     <figure className={`frame ${id}`} style={{ width: d.w * scale, height: d.h * scale }}>
       <iframe
+        allow="web-share"
         title={d.label}
         src={id === "computer" ? "/desktop.html" : `/app.html?device=${id}`}
         style={{ width: d.w, height: d.h, transform: `scale(${scale})` }}

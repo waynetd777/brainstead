@@ -23,7 +23,7 @@ import { InboxPage, ListPage, listName, ListsPage, TodayPage } from "./Lists";
 import { Note } from "./Note";
 import { SearchPage } from "./SearchPage";
 import { SyncButton, SyncSheet } from "./SyncSheet";
-import { TaskPane } from "./TaskSheet";
+import { TaskPane, TaskSheet } from "./TaskSheet";
 import { chosenTask, findChosen } from "./tasks";
 
 /** Nothing chosen beside the list. */
@@ -43,8 +43,8 @@ const TABS: { screen: Screen; label: string; icon: string }[] = [
   { screen: "projects", label: "Projects", icon: "project" },
   { screen: "search", label: "Search", icon: "search" },
 ];
-/** A phone's bar has room for four: Projects is a side of Tasks there (Sides). */
-const PHONE_TABS = TABS.filter((t) => t.screen !== "projects");
+/** A phone's bar has room for four: Tasks and Projects are the sides of To do there (Sides). */
+const PHONE_TABS = TABS.filter((t) => t.screen !== "projects").map((t) => (t.screen === "tasks" ? { ...t, label: "To do" } : t));
 const DEFAULT_LIST = "next";
 
 export function App() {
@@ -76,7 +76,7 @@ export function App() {
   const chosen = useStore(chosenTask);
   const itemKey = useStore(chosenItem);
   const item = wide && itemKey ? inbox?.find((i) => itemId(i) === itemKey) : undefined;
-  const task = wide && chosen && all ? findChosen(all, chosen) : undefined;
+  const task = chosen && all ? findChosen(all, chosen) : undefined;
   // Where a note lies over the page, what was chosen there is still chosen when it's closed.
   useEffect(() => {
     if (now.screen === "doc" && wider) letGo();
@@ -240,6 +240,7 @@ export function App() {
         )}
       </nav>
       {sheet === "capture" && <CaptureSheet onClose={() => setSheet(null)} />}
+      {!wide && task && <TaskSheet t={task} onClose={() => chosenTask.set(null)} />}
       {sheet === "sync" && <SyncSheet onClose={() => setSheet(null)} />}
       <ImageViewerHost />
       <Toasts />
@@ -247,12 +248,12 @@ export function App() {
   );
 }
 
-/** The two sides of a phone's Tasks. */
+/** The two sides of a phone's To do. */
 function Sides({ on }: { on: "tasks" | "projects" }) {
   return (
     <div className="m-seg m-sides" role="group" aria-label="Show">
       <button type="button" aria-pressed={on === "tasks"} title="Show the task lists" onClick={() => nav.go("tasks")}>
-        Lists
+        Tasks
       </button>
       <button type="button" aria-pressed={on === "projects"} title="Show your projects" onClick={() => nav.go("projects")}>
         Projects

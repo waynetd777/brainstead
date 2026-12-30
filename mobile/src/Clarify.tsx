@@ -9,17 +9,15 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
 import { ActionEdit, api, InboxItem } from "../../src/api";
-import { fmtEffort, effortMinutes, useProjects } from "../../src/gtd";
 import { Icon } from "../../src/icons";
 import { Clarified, taskLine } from "../../src/Inbox";
 import { actionTaskText, inboxChoices, inboxItemKind, inboxKey, setAction, taskWent } from "../../src/inboxActions";
 import { taskLabel } from "../../src/md/TaskBlock";
 import { openDoc } from "../../src/nav";
 import { Store } from "../../src/store";
-import { EFFORTS } from "../../src/TaskList";
 import { reportEditError, retitled } from "../../src/taskModel";
 import { toast } from "../../src/Toast";
-import { ContextField, ProjectField } from "./Fields";
+import { AreaField, ContextField, EffortField, ProjectField } from "./Fields";
 import { Sheet } from "./Sheet";
 import { DateRow } from "./TaskSheet";
 import { rename, tick } from "./tasks";
@@ -96,28 +94,6 @@ async function saveWords(i: InboxItem, words: string) {
   }
 }
 
-function EffortField({ value, onPick }: { value: string | null; onPick: (e: string | null) => void }) {
-  return (
-    <div className="m-field" role="group" aria-label="Effort">
-      <b>Effort</b>
-      <div className="m-chips">
-        {[...new Set([...EFFORTS, ...(value ? [value] : [])])].map((e) => (
-          <button
-            type="button"
-            key={e}
-            className="m-chip"
-            aria-pressed={e === value}
-            title={e === value ? "Take the effort off" : "How long it takes"}
-            onClick={() => onPick(e === value ? null : e)}
-          >
-            {fmtEffort(effortMinutes(e) ?? 0) || e}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /** A project made from the item: what the desktop's New project asks. */
 function ProjectForm({
   start,
@@ -133,7 +109,6 @@ function ProjectForm({
   const [name, setName] = useState(start);
   const [outcome, setOutcome] = useState("");
   const [area, setArea] = useState("");
-  const areas = [...new Set((useProjects() ?? []).flatMap((p) => p.area || []))];
   return (
     <form
       onSubmit={(e) => {
@@ -155,26 +130,7 @@ function ProjectForm({
           onChange={(e) => setOutcome(e.target.value)}
         />
       </label>
-      <div className="m-field">
-        <b>Area</b>
-        {areas.length > 0 && (
-          <div className="m-chips">
-            {areas.map((a) => (
-              <button
-                type="button"
-                key={a}
-                className="m-chip"
-                aria-pressed={a === area}
-                title={`Put it in ${a}`}
-                onClick={() => setArea(a === area ? "" : a)}
-              >
-                {a}
-              </button>
-            ))}
-          </div>
-        )}
-        <input className="m-input" aria-label="Area" placeholder="Or another area" value={area} onChange={(e) => setArea(e.target.value)} />
-      </div>
+      <AreaField value={area} onChange={setArea} />
       <button
         type="submit"
         className="m-primary"
