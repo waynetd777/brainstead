@@ -53,30 +53,52 @@ export function TaskRows({
   );
 }
 
+/** The round checkbox of a task. `ticked` is while it's seen changing, before it's done. */
+export function Tick({
+  t,
+  ticked,
+  onTicked,
+  before,
+}: {
+  t: TaskRow;
+  ticked: boolean;
+  onTicked: (on: boolean) => void;
+  before?: () => void;
+}) {
+  const words = taskWords(t.text);
+  const on = ticked ? !t.done : t.done;
+  const flip = () => {
+    if (ticked) return;
+    onTicked(true);
+    say({ type: "target", target: { path: t.path, line: t.line, lineText: t.lineText, name: words } });
+    window.setTimeout(() => {
+      before?.();
+      void tick(t, !t.done).then((ok) => !ok && onTicked(false));
+    }, SEEN_MS);
+  };
+  return (
+    <button
+      type="button"
+      className="m-tick"
+      role="checkbox"
+      aria-checked={on}
+      aria-label={words}
+      title={on ? "Mark as not done" : "Mark as done"}
+      onClick={flip}
+    >
+      <span>{on && <Icon name="check" size={14} />}</span>
+    </button>
+  );
+}
+
 function Row({ t, chosen, hideProject, onOpen }: { t: TaskRow; chosen: boolean; hideProject?: boolean; onOpen: () => void }) {
   const [ticked, setTicked] = useState(false);
   const words = taskWords(t.text);
   const today = localToday();
   const on = ticked ? !t.done : t.done;
-  const flip = () => {
-    if (ticked) return;
-    setTicked(true);
-    say({ type: "target", target: { path: t.path, line: t.line, lineText: t.lineText, name: words } });
-    window.setTimeout(() => void tick(t, !t.done).then((ok) => !ok && setTicked(false)), SEEN_MS);
-  };
   return (
     <li className={`m-row ${on ? "done" : ""}`} aria-current={chosen || undefined}>
-      <button
-        type="button"
-        className="m-tick"
-        role="checkbox"
-        aria-checked={on}
-        aria-label={words}
-        title={on ? "Mark as not done" : "Mark as done"}
-        onClick={flip}
-      >
-        <span>{on && <Icon name="check" size={14} />}</span>
-      </button>
+      <Tick t={t} ticked={ticked} onTicked={setTicked} />
       <button type="button" className="m-rowbody" title="Show this task’s details" onClick={onOpen}>
         <span className="m-words">{iconizeEmoji(words)}</span>
         <span className="m-meta">

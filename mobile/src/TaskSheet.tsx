@@ -2,7 +2,7 @@
 // See LICENSE for the full text.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TaskDateKind, TaskRow } from "../../src/api";
 import { Icon } from "../../src/icons";
 import { iconizeEmoji } from "../../src/md/fieldEmoji";
@@ -15,7 +15,8 @@ import { canRename, EFFORTS, PRIORITY_CHOICES, priorityOf, QUICK, wordLabel } fr
 import { Calendar } from "./Calendar";
 import { ContextField, EffortField, ProjectField } from "./Fields";
 import { Sheet } from "./Sheet";
-import { change, remove, rename, setContexts, setDate, setEffort, setPriority, setProject, taskWords, tick } from "./tasks";
+import { Tick } from "./TaskRows";
+import { change, latest, remove, rename, setContexts, setDate, setEffort, setPriority, setProject, taskWords } from "./tasks";
 
 const NAME: Record<TaskDateKind, string> = { due: "due", scheduled: "defer", start: "start", created: "created" };
 
@@ -176,60 +177,84 @@ const grow = (box: HTMLTextAreaElement | null) => {
   box.style.height = `${box.scrollHeight + box.offsetHeight - box.clientHeight}px`;
 };
 
-/** The task's words; tapped, a box to change them in. */
+/** The task's words; tapped, a box to change them in. Leaving it, or Enter, keeps them; Escape doesn't. */
 function Words({ t }: { t: TaskRow }) {
-  /** The line being changed: another task shown in its place isn't. */
-  const [at, setAt] = useState<string | null>(null);
-  const onEnd = () => setAt(null);
+  const [editing, setEditing] = useState(false);
+  const [height, setHeight] = useState<number>();
+  /** What's typed, until it's kept or dropped. */
+  const typed = useRef<string | null>(null);
+  const keep = () => {
+    const to = typed.current?.replace(/\s*[\r\n]+\s*/g, " ").trim();
+    typed.current = null;
+    if (to) void rename(t, to, "Saved");
+  };
+  const leave = useRef(keep);
+  useEffect(() => {
+    leave.current = keep;
+  });
+  useEffect(() => () => leave.current(), []);
   const words = iconizeEmoji(taskWords(t.text));
   if (!canRename(t)) return <p className="m-tasktext">{words}</p>;
-  if (at !== t.lineText)
+  if (!editing)
     return (
       <button
         type="button"
         className="m-tasktext m-edit"
+        style={{ minHeight: height }}
         title="Change the task’s words; its dates and tags stay"
-        onClick={() => setAt(t.lineText)}
+        onClick={() => setEditing(true)}
       >
         {words}
         <Icon name="pencil" size={15} />
       </button>
     );
+  const end = (box: HTMLTextAreaElement) => {
+    // What's below stays put until the tap that left the box is over, or it would miss.
+    setHeight(box.offsetHeight);
+    window.setTimeout(() => setHeight(undefined), 500);
+    setEditing(false);
+  };
   return (
-    <form
-      className="m-rename"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const to = String(new FormData(e.currentTarget).get("words")).replace(/\s*[\r\n]+\s*/g, " ");
-        onEnd();
-        void rename(t, to);
+    <textarea
+      className="m-tasktext m-editbox"
+      aria-label="The task’s words"
+      autoFocus
+      rows={1}
+      enterKeyHint="done"
+      defaultValue={taskLabel(t.text)}
+      ref={grow}
+      onFocus={(e) => e.currentTarget.setSelectionRange(e.currentTarget.value.length, e.currentTarget.value.length)}
+      onInput={(e) => {
+        typed.current = e.currentTarget.value;
+        grow(e.currentTarget);
       }}
-    >
-      <textarea
-        name="words"
-        aria-label="The task’s words"
-        autoFocus
-        rows={1}
-        enterKeyHint="done"
-        defaultValue={taskLabel(t.text)}
-        ref={grow}
-        onFocus={(e) => e.currentTarget.setSelectionRange(e.currentTarget.value.length, e.currentTarget.value.length)}
-        onInput={(e) => grow(e.currentTarget)}
-        onKeyDown={(e) => {
-          // A task is one line, so Enter saves it.
-          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-            e.preventDefault();
-            e.currentTarget.form!.requestSubmit();
-          }
-          if (e.key !== "Escape") return;
-          e.stopPropagation();
-          onEnd();
-        }}
-      />
-      <button type="submit" className="m-chip" title="Keep these words; its dates and tags stay">
-        Save
-      </button>
-    </form>
+      onBlur={(e) => {
+        keep();
+        end(e.currentTarget);
+      }}
+      onKeyDown={(e) => {
+        // A task is one line, so Enter ends it.
+        if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          e.currentTarget.blur();
+        }
+        if (e.key !== "Escape") return;
+        e.stopPropagation();
+        typed.current = null;
+        e.currentTarget.blur();
+      }}
+    />
+  );
+}
+
+/** Its checkbox and its words, on a phone, where the sheet covers the list. */
+function Head({ t, before }: { t: TaskRow; before: () => void }) {
+  const [ticked, setTicked] = useState(false);
+  return (
+    <div className={`m-taskline ${ticked !== t.done ? "done" : ""}`}>
+      <Tick t={t} ticked={ticked} onTicked={setTicked} before={before} />
+      <Words t={t} />
+    </div>
   );
 }
 
@@ -294,7 +319,7 @@ function LivesIn({ t, before }: { t: TaskRow; before?: () => void }) {
         title="Open the note this task is in"
         onClick={() => {
           before?.();
-          openDoc(t.path, { lines: [t.lineText] });
+          void latest(t).then((now) => openDoc(t.path, { lines: [now.lineText] }));
         }}
       >
         <Icon name="note" size={18} />
@@ -305,44 +330,26 @@ function LivesIn({ t, before }: { t: TaskRow; before?: () => void }) {
   );
 }
 
-function DoneButton({ t, before }: { t: TaskRow; before?: () => void }) {
-  return (
-    <button
-      type="button"
-      className="m-primary"
-      title={t.done ? "Put this task back on your lists" : "Mark this task as done"}
-      onClick={() => {
-        before?.();
-        void tick(t, !t.done);
-      }}
-    >
-      {t.done ? "Not done" : "Done"}
-    </button>
-  );
-}
-
 /** One task on a phone: all of it, to change. It stays open until it's done with. */
 export function TaskSheet({ t, onClose }: { t: TaskRow; onClose: () => void }) {
   return (
     <Sheet label="Task" onClose={onClose}>
-      <Words t={t} />
+      <Head t={t} before={onClose} />
       <Dates t={t} />
       <Details t={t} />
       <Actions t={t} />
       <LivesIn t={t} before={onClose} />
-      <DoneButton t={t} before={onClose} />
     </Sheet>
   );
 }
 
-/** The same beside the list on a tablet. Its note takes its place when opened. */
+/** The same beside the list on a tablet, which has its checkbox. Its note takes its place when opened. */
 export function TaskPane({ t }: { t: TaskRow }) {
   return (
     <div className="m-taskpane">
       <section className="m-taskhead" aria-label="Task">
         <div className="m-taskline">
           <Words t={t} />
-          <DoneButton t={t} />
         </div>
         <Dates t={t} />
         <Details t={t} />

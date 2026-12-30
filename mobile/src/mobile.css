@@ -707,8 +707,7 @@ p.m-meta:empty {
   margin-bottom: 16px;
 }
 
-.m-rename input,
-.m-rename textarea {
+.m-rename input {
   flex: 1;
   min-width: 0;
   min-height: 44px;
@@ -921,19 +920,20 @@ p.m-meta:empty {
 .m-taskline {
   display: flex;
   align-items: flex-start;
-  gap: 20px;
+  gap: 8px;
+  margin-bottom: 8px;
 }
 
 .m-taskline .m-tasktext {
   flex: 1;
   min-width: 0;
-  padding-top: 8px;
 }
 
-.m-app .m-taskline .m-primary {
-  flex: none;
-  width: auto;
-  min-height: 44px;
+.m-app .m-taskline .m-tick {
+  width: 44px;
+  height: 44px;
+  margin: -10px 0 -10px -10px;
+  padding-top: 10px;
 }
 
 .m-taskhead .m-chips {
@@ -1480,13 +1480,18 @@ label.m-field {
 
 /* words that open a box to change them */
 .m-app .m-edit {
-  display: block;
-  width: 100%;
   text-align: left;
 }
 
+/* The pencil takes no width, so the words break where they do in their box. */
+.m-app .m-taskline .m-edit,
+.m-app .m-taskline .m-editbox {
+  display: block;
+  padding: 0 24px 0 0;
+}
+
 .m-edit svg {
-  margin-left: 8px;
+  margin: 0 -23px 0 8px;
   color: var(--ink3);
   vertical-align: -1px;
 }
@@ -1495,10 +1500,15 @@ label.m-field {
   margin-top: 10px;
 }
 
-.m-rename textarea {
+.m-app .m-editbox {
   overflow: hidden;
-  padding: 9px 10px;
-  line-height: 1.4;
+  border: 0;
+  border-radius: 1px;
+  outline: 1.5px solid var(--accent);
+  outline-offset: 7px;
+  background: none;
+  color: inherit;
+  font-family: inherit;
   resize: none;
 }
 

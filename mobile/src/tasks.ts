@@ -58,10 +58,22 @@ export function undoSteps(line: number, now: string[], was: string): { line: num
   return [back, ...extra.reverse()];
 }
 
+/** The last change of words. They're saved as their box is left, which is often by tapping the task's
+ *  next change, before the page has its new line. */
+let saving: { was: TaskRef; now: Promise<TaskRef | null> } | null = null;
+
+/** The task as its line is once its words are saved. */
+export async function latest<T extends TaskRef>(t: T): Promise<T> {
+  const s = saving;
+  if (!s || s.was.path !== t.path || s.was.line !== t.line || s.was.lineText !== t.lineText) return t;
+  return { ...t, ...(await s.now) };
+}
+
 function done(text: string, t: TaskRef, line: number, now: string[]) {
   const steps = undoSteps(line, now, t.lineText);
   if (now.length) follow(t, { line: line + now.length - 1, lineText: now[now.length - 1] });
   const run = async () => {
+    saving = null;
     try {
       for (const s of steps) await api.taskReplace({ path: t.path, line: s.line, lineText: s.lineText }, s.lines, "Put back");
       if (now.length) follow({ ...t, lineText: now[now.length - 1] }, { line, lineText: t.lineText });
@@ -72,7 +84,8 @@ function done(text: string, t: TaskRef, line: number, now: string[]) {
   toast(text, steps.length ? { label: "Undo", run: () => void run() } : undefined, "ok");
 }
 
-export async function tick(t: TaskRef, to: boolean): Promise<boolean> {
+export async function tick(was: TaskRef, to: boolean): Promise<boolean> {
+  const t = await latest(was);
   try {
     const c = to ? inQuote(t.lineText, (l) => completion(l, moment(localToday(), "YYYY-MM-DD"))) : null;
     const r = await toggleTaskEdit(t, to);
@@ -96,7 +109,8 @@ const DATED: Record<TaskDateKind, [set: string, cleared: string]> = {
   created: ["Created", "No created date"],
 };
 
-export async function setDate(t: TaskRow, kind: TaskDateKind, date: string | null) {
+export async function setDate(was: TaskRow, kind: TaskDateKind, date: string | null) {
+  const t = await latest(was);
   try {
     const r = await api.taskSetDate(t, kind, date);
     done(date ? `${DATED[kind][0]} ${fmtShortDate(date)}` : DATED[kind][1], t, r.line, [r.lineText]);
@@ -107,7 +121,8 @@ export async function setDate(t: TaskRow, kind: TaskDateKind, date: string | nul
 
 const SAID = { cancel: "Cancelled", reopen: "Open again", start: "In progress", waiting: "Waiting for someone" };
 
-export async function change(t: TaskRow, how: keyof typeof SAID) {
+export async function change(was: TaskRow, how: keyof typeof SAID) {
+  const t = await latest(was);
   try {
     const r = await changeTaskEdit(t, how);
     done(how === "waiting" && t.tags.includes("waiting-for") ? "No longer waiting for it" : SAID[how], t, r.line, [r.lineText]);
@@ -116,7 +131,8 @@ export async function change(t: TaskRow, how: keyof typeof SAID) {
   }
 }
 
-export async function setPriority(t: TaskRow, priority: PriorityName) {
+export async function setPriority(was: TaskRow, priority: PriorityName) {
+  const t = await latest(was);
   try {
     const r = await changeTaskEdit(t, { priority });
     done(priority === "none" ? "No priority" : `${PRIORITY_LABEL[priority]} priority`, t, r.line, [r.lineText]);
@@ -125,7 +141,8 @@ export async function setPriority(t: TaskRow, priority: PriorityName) {
   }
 }
 
-export async function setEffort(t: TaskRow, effort: string | null) {
+export async function setEffort(was: TaskRow, effort: string | null) {
+  const t = await latest(was);
   try {
     const r = await api.taskSetEffort(t, effort);
     done(effort ? `Takes ${fmtEffort(effortMinutes(effort) ?? 0)}` : "No effort", t, r.line, [r.lineText]);
@@ -135,7 +152,8 @@ export async function setEffort(t: TaskRow, effort: string | null) {
 }
 
 /** Takes the task out of its note. Undo puts it back between the lines it was between. */
-export async function remove(t: TaskRow) {
+export async function remove(was: TaskRow) {
+  const t = await latest(was);
   const at = { path: t.path, line: t.line, lineText: t.lineText };
   try {
     const around = await invoke("task_around", at);
@@ -153,21 +171,26 @@ export async function remove(t: TaskRow) {
 
 /** Changes a task's words; its dates and tags stay. Returns the task as it is then, or null when it
  *  couldn't be done. */
-export async function rename(t: TaskRef & { text: string }, to: string, said = "Renamed"): Promise<TaskRef | null> {
+export function rename(t: TaskRef & { text: string }, to: string, said = "Renamed"): Promise<TaskRef | null> {
   const words = taskLabel(t.text);
   const line = retitled(t.lineText, words, to);
-  if (!line || to.trim() === words) return t;
-  try {
-    const r = await api.taskReplace(t, [line], "Renamed");
-    done(said, t, r.line, [line]);
-    return { path: t.path, line: r.line, lineText: line };
-  } catch (e) {
-    reportEditError(e);
-    return null;
-  }
+  if (!line || to.trim() === words) return Promise.resolve(t);
+  const now = api
+    .taskReplace(t, [line], "Renamed")
+    .then((r) => {
+      done(said, t, r.line, [line]);
+      return { path: t.path, line: r.line, lineText: line };
+    })
+    .catch((e) => {
+      reportEditError(e);
+      return null;
+    });
+  saving = { was: t, now };
+  return now;
 }
 
-export async function setProject(t: TaskRow, path: string | null) {
+export async function setProject(was: TaskRow, path: string | null) {
+  const t = await latest(was);
   try {
     const r = await api.taskSetProject(t, path);
     done(path ? `In ${projectName(path)}` : "In no project", t, r.line, [r.lineText]);
@@ -176,7 +199,8 @@ export async function setProject(t: TaskRow, path: string | null) {
   }
 }
 
-export async function setContexts(t: TaskRow, contexts: string[]) {
+export async function setContexts(was: TaskRow, contexts: string[]) {
+  const t = await latest(was);
   try {
     const r = await api.taskSetContexts(t, contexts);
     done(contexts.length ? `Context ${contexts.map((c) => `@${c}`).join(" ")}` : "No context", t, r.line, [r.lineText]);
