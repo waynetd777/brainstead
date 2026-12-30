@@ -268,13 +268,14 @@ const HEAD: Record<TaskDateKind, [set: string, unset: string]> = {
 };
 /** The date's name in tooltips. */
 const DATE_NAME: Record<TaskDateKind, string> = { due: "due date", scheduled: "defer date", start: "start date", created: "created date" };
-const QUICK: Record<TaskDateKind, string[]> = {
+/** Each date's quick picks (the phone's too, mobile/src/TaskSheet.tsx). */
+export const QUICK: Record<TaskDateKind, string[]> = {
   due: ["today", "tomorrow", "mon", "next week"],
   scheduled: ["tomorrow", "mon", "next week", "+2w"],
   start: ["today", "tomorrow", "mon", "next week"],
   created: ["today", "yesterday"],
 };
-const wordLabel = (w: string) => (w === "next week" ? "Next week" : w === "+2w" ? "2 weeks" : w[0].toUpperCase() + w.slice(1));
+export const wordLabel = (w: string) => (w === "next week" ? "Next week" : w === "+2w" ? "2 weeks" : w[0].toUpperCase() + w.slice(1));
 
 const PRIORITY_CHOICES: [PriorityName, string][] = [
   ["none", "None"],
@@ -387,8 +388,8 @@ function PrioritySection({ t, done }: { t: TaskRow; done: () => void }) {
   );
 }
 
-const EFFORTS = ["5m", "15m", "30m", "1h", "2h", "4h"];
-const COMMON_CONTEXTS = ["calls", "computer", "errands", "office", "personal"];
+export const EFFORTS = ["5m", "15m", "30m", "1h", "2h", "4h"];
+export const COMMON_CONTEXTS = ["calls", "computer", "errands", "office", "personal"];
 
 function ContextSection({ t, done }: { t: TaskRow; done: () => void }) {
   const all = useAllTasks();
@@ -606,7 +607,7 @@ function RenameBox({ t, done, onBack }: { t: TaskRow; done: () => void; onBack: 
   );
 }
 
-const canRename = (t: TaskRow) => {
+export const canRename = (t: TaskRow) => {
   const words = taskLabel(t.text);
   return !!retitled(t.lineText, words, words || "x");
 };

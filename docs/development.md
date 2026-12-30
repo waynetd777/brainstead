@@ -32,6 +32,8 @@ Dev processes: `python3 tools/dev_stop.py` (`python` on Windows) lists the dev p
 | `make lint` | Checks only: rustfmt, Clippy (warnings are errors), Prettier, ESLint, stylelint, ruff, SwiftLint, shellcheck, licence headers, button tooltips |
 | `make fmt` | Reformat everything; add missing licence headers |
 | `make evals` | Workflow evals with real models on a copy of the fixture vault (`EVALS="help --model …"` picks); writes `src-tauri/target/evals/report.md`. Not in `check` |
+| `make mobile` | The mobile browser prototype at http://127.0.0.1:1450, on the fixture vault (The mobile prototype, below). `VAULT=<folder>` uses a copy of that vault, `SOURCES=1` with its `sources/` |
+| `make mobile-clean` | Delete the copies `make mobile` keeps |
 | `make app` | Bump the version and build the .app, signed with `signing.local`'s identity if present |
 | `make install-app` | Build at the current version (no bump) and replace the copy in /Applications, quitting Brainstead first (not its MCP servers, which pick up the new build) |
 | `make dmg` | Pack the app into `src-tauri/target/release/bundle/dmg/Brainstead.dmg`, with the updater's files beside it (`tools/update_files.py`) |
@@ -178,6 +180,19 @@ A new vault's example notes are in `src-tauri/starter-vault/`, embedded the same
 - The script redraws the window buttons and rounded corners, and keeps a shot only when it matches the saved image or a second capture a few seconds later; otherwise it retakes it.
 - `"docs": true` scenes go to `docs/images/` (committed); others to `tools/screenshots/out/` (not); on Windows all go to `tools/screenshots/out/`. `"width"` keeps a scene's size (the menu-bar window is 720, its natural 2×).
 - Docs show each screenshot in the reader's theme via `<picture>`, linked to `docs/images/index.md`, which lists them all. A new docs screenshot needs `"docs": true` and a line there.
+
+## The mobile prototype
+
+A browser prototype of the phone and tablet app, to find out which screens are worth having before any native work: the splash screen, Capture, Today, the Inbox and clarifying what's in it, the task lists, projects, Search, and reading a note and finding words in it. It isn't released, and the desktop app doesn't know about it.
+
+- **Pages:** `mobile/`, a front end of its own that uses the desktop's modules for the lists' rules, task edits, dates and drawing notes (`src/taskModel.ts`, `src/tasksq/`, `src/md/`). Their Tauri calls go to `mobile/src/tauri/` instead (an alias in `mobile/vite.config.ts`), which posts them to the server under the same names. A new Tauri import in a module the pages use needs a stand-in there.
+- **Server:** `src-tauri/mobile-server`, over `brainstead-core`. It answers on 127.0.0.1:1451 only, to the prototype's own pages only.
+- **Copies:** the vault is read once to make two copies, one standing in for the phone and one for the desktop, and never written to. They're in the system's cache folder (`~/Library/Caches/brainstead-mobile` on a Mac), or `BRAINSTEAD_MOBILE_DATA`, with the fixture vault's apart from your own's. They're kept between runs, and made again by **Start again…**, or when `VAULT` or `SOURCES` changes; what was done in the old ones goes. Files that can't be read are left out and listed in the panel.
+- **Sync:** the phone does an action on its own copy and queues it (`actions.rs`): a task's line and what replaces it, a capture, or an Inbox item's new words or what it became. The desktop does each once, by id. A task that has changed there is left alone and reported on the phone. The phone then takes the desktop's files. Online, an action goes across at once; the desktop's own changes arrive with **Sync now** or on coming back online.
+- **Panel:** goes offline, syncs, edits the task or note last opened on the desktop's copy, and starts again.
+- **Sync setup:** a mock. **Set up from the start** shows a new phone (`Setup.tsx`) beside the desktop's Settings › Mobile sync (`desktop.html`): find the computer, type the code it shows, first copy. It follows the sibling apps' pairing. The steps are only drawn, with their state in the browser's storage (`pairing.ts`).
+
+What the real sync still has to settle: pairing and encryption, applying the phone's actions through Changes (`src-tauri/src/changes.rs` needs the app's window), and recording an action's id in the same step as its change, as a crash between the two here would do a capture twice.
 
 ## The product page
 

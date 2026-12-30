@@ -26,6 +26,23 @@ pub const NEXT_ACTIONS: &str = "Next actions";
 pub const WAITING_FOR: &str = "Waiting for";
 pub const NOTES: &str = "Notes";
 
+/// Which of a task line's links go to a project note, by what they resolve to (the index: file name,
+/// then alias) or by name: the links `write::with_project_link` replaces.
+pub fn project_links<E>(
+    line_text: &str,
+    resolve: impl FnOnce(&[String]) -> std::result::Result<Vec<Option<String>>, E>,
+) -> std::result::Result<Vec<String>, E> {
+    let targets: Vec<String> =
+        crate::links::parse_links(&crate::markdown::lines(line_text, 0)).into_iter().map(|l| l.target).filter(|t| !t.is_empty()).collect();
+    let resolved = resolve(&targets)?;
+    Ok(targets
+        .into_iter()
+        .zip(resolved)
+        .filter(|(t, r)| r.as_deref().is_some_and(is_project_path) || is_project_path(&format!("{t}.md")))
+        .map(|(t, _)| t)
+        .collect())
+}
+
 /// Whether a vault path is a project note: its file name is `Project. <name>.md`.
 pub fn is_project_path(rel: &str) -> bool {
     let base = rel.rsplit('/').next().unwrap_or(rel);

@@ -14,12 +14,12 @@ import { Popover } from "./ui";
 
 const parse = (s: string) => new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
 const iso = (d: Date) => localToday(d);
-const addDays = (s: string, n: number) => {
+export const addDays = (s: string, n: number) => {
   const d = parse(s);
   d.setDate(d.getDate() + n);
   return iso(d);
 };
-const addMonths = (s: string, n: number) => {
+export const addMonths = (s: string, n: number) => {
   const d = parse(s);
   const day = d.getDate();
   d.setDate(1);

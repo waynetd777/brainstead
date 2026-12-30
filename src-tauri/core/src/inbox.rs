@@ -202,6 +202,45 @@ pub fn items(root: &Path) -> Vec<InboxItem> {
     out
 }
 
+/// The block at `line`, or by its heading if it moved: stale unless it's exactly `expected`.
+fn find_block(all: &[(Block, String)], ls: &[String], line: usize, expected: &str) -> Result<(Block, String)> {
+    let same = |b: &(Block, String)| block_text(ls, b.0) == expected;
+    let found = all.iter().find(|b| b.0.start == line && same(b)).or_else(|| {
+        let head = expected.lines().next().unwrap_or("");
+        let mut heads = all.iter().filter(|(b, _)| ls[b.start] == head);
+        match (heads.next(), heads.next()) {
+            (Some(b), None) if same(b) => Some(b),
+            _ => None,
+        }
+    });
+    found.cloned().ok_or_else(|| {
+        WriteError::Stale("This thought changed in the Scratchpad since it was shown. It's been reloaded; try again.".into())
+    })
+}
+
+/// Changes a thought's words under its heading, found as `remove_block` finds it. Returns the
+/// block's line and its text now.
+pub fn rewrite_block(path: &Path, line: usize, expected: &str, text: &str) -> Result<(usize, String)> {
+    if text.trim().is_empty() {
+        return Err(WriteError::Invalid("A thought needs some words.".into()));
+    }
+    let l = write::lock(path);
+    let _g = l.lock().unwrap();
+    write::check_conflict_copies(path)?;
+    let src = std::fs::read_to_string(path).map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => WriteError::NotFound("The Scratchpad isn't in the vault any more.".into()),
+        _ => write::io(e),
+    })?;
+    let (mut ls, eol, trailing) = write::split_lines(&src);
+    let (b, stamp) = find_block(&blocks(&src), &ls, line, &expected.replace("\r\n", "\n"))?;
+    // As Quick capture writes it, so a heading typed in it can't end it.
+    let (_, block) = write::with_thought("", text, &stamp);
+    let block = block.trim_end().to_string();
+    ls.splice(b.start..=b.last, block.lines().map(str::to_string));
+    write::write_atomic(path, write::join_lines(&ls, &eol, trailing).as_bytes(), false)?;
+    Ok((b.start, block))
+}
+
 /// Removes one Scratchpad block: its heading, its body and the blank lines after it (the last
 /// block takes the blank lines before it too, so the file doesn't end in them). It's found at
 /// `line`, or by its heading if it moved, and refused as stale unless it's exactly `expected`.
@@ -216,17 +255,7 @@ pub fn remove_block(path: &Path, line: usize, expected: &str) -> Result<FileChan
     let (mut ls, eol, trailing) = write::split_lines(&src);
     let expected = expected.replace("\r\n", "\n");
     let all = blocks(&src);
-    let found = all.iter().find(|(b, _)| b.start == line && block_text(&ls, *b) == expected).or_else(|| {
-        let head = expected.lines().next().unwrap_or("");
-        let mut same = all.iter().filter(|(b, _)| ls[b.start] == head);
-        match (same.next(), same.next()) {
-            (Some(b), None) if block_text(&ls, b.0) == expected => Some(b),
-            _ => None,
-        }
-    });
-    let Some((b, _)) = found else {
-        return Err(WriteError::Stale("This thought changed in the Scratchpad since it was shown. It's been reloaded; try again.".into()));
-    };
+    let (b, _) = find_block(&all, &ls, line, &expected)?;
     let mut start = b.start;
     if b.end == ls.len() {
         let floor = src[..write::pinned_header_len(&src)].matches('\n').count();
@@ -248,6 +277,23 @@ mod tests {
 
     fn fixture() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/vault")
+    }
+
+    #[test]
+    fn a_thoughts_words_change_and_nothing_else() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(SCRATCHPAD);
+        fs::copy(fixture().join(SCRATCHPAD), &path).unwrap();
+        let before = fs::read_to_string(&path).unwrap();
+        let was = thoughts(&before).remove(0);
+        let block = was.block.clone().unwrap();
+        let (line, now) = rewrite_block(&path, was.line, &block, "New words\n\n## 2026-01-01 00:00\nmore").unwrap();
+        let after = thoughts(&fs::read_to_string(&path).unwrap());
+        assert_eq!(after.len(), 2);
+        assert_eq!((after[0].line, after[0].stamp.clone(), after[0].block.clone()), (line, was.stamp.clone(), Some(now.clone())));
+        assert!(matches!(rewrite_block(&path, line, &block, "Late"), Err(WriteError::Stale(_))));
+        rewrite_block(&path, line, &now, &was.text).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), before);
     }
 
     #[test]

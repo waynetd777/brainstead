@@ -34,6 +34,7 @@ GROUPS = {
         (TAURI, "cargo fmt --all --check", {}),
         (TAURI, "cargo test -p brainstead-core", CARGO_ENV),
         (TAURI, "cargo test -p brainstead-mcp", CARGO_ENV),
+        (TAURI, "cargo test -p brainstead-mobile-server", CARGO_ENV),
         # The app program's own tests too: on Windows only it gets the manifest the menu code needs.
         (TAURI, "cargo test --lib --bins -p brainstead", CARGO_ENV),
         (TAURI, "cargo clippy --workspace --all-targets -- -D warnings", CARGO_ENV),
@@ -54,7 +55,7 @@ GROUPS = {
     "format": [
         (ROOT, "node tools/tauri-versions.mjs", {}),
         (ROOT, "npx prettier --check --cache .", {}),
-        (ROOT, 'npx stylelint "src/**/*.css"', {}),
+        (ROOT, 'npx stylelint "src/**/*.css" "mobile/**/*.css"', {}),
         (ROOT, "ruff check", {}),
         (ROOT, "ruff format --check", {}),
         (ROOT, f"{PY} tools/license_headers.py --check", {}),

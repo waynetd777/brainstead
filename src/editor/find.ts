@@ -87,8 +87,9 @@ export function rangesIn(root: HTMLElement, q: string): Range[] {
 
 const LAYER = "findlayer";
 
-/** Draws the matches over `root` (the current one apart) and scrolls to the current one. */
-export function paintView(ranges: Range[], at: number, root?: HTMLElement | null) {
+/** Draws the matches over `root` (the current one apart) and, unless `scroll` is false, scrolls to
+ *  the current one. */
+export function paintView(ranges: Range[], at: number, root?: HTMLElement | null, scroll = true) {
   const host = root ?? (ranges[0]?.startContainer.parentElement?.closest(".docbody") as HTMLElement | null);
   clearView();
   if (!host || !ranges.length) return;
@@ -108,6 +109,7 @@ export function paintView(ranges: Range[], at: number, root?: HTMLElement | null
     }
   });
   host.appendChild(layer);
+  if (!scroll) return;
   const cur = ranges[at - 1];
   cur?.startContainer.parentElement?.scrollIntoView({ block: "center" });
 }

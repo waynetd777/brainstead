@@ -511,7 +511,7 @@ function MarkdownView({ content, path, root, q, onTick, cites, onCites, scripts 
           </button>
         ) : null;
         return (
-          <li {...props}>
+          <li {...props} data-line={task ? at : undefined}>
             {task ? <TaskLine.Provider value={at}>{body}</TaskLine.Provider> : body}
             {move}
           </li>

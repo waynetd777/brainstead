@@ -20,7 +20,7 @@ SIGN_ID  := $(APPLE_SIGNING_IDENTITY)
 # "-" is an ad-hoc signature: an empty identity makes the bundler fail instead.
 export APPLE_SIGNING_IDENTITY := $(if $(SIGN_ID),$(SIGN_ID),-)
 
-.PHONY: check test lint fmt app install-app dmg release dev icons sign-check screenshots evals help
+.PHONY: check test lint fmt app install-app dmg release dev icons sign-check screenshots evals mobile mobile-clean help
 
 ## cargo test and Clippy, the TypeScript type-check and ESLint, Vitest, the tools' Python tests (tools/*_test.py), and the formatting and repo checks: side by side (tools/check.py), cargo in its own target folder so make dev doesn't hold it up.
 check:
@@ -32,7 +32,7 @@ lint:
 	cd src-tauri && cargo fmt --all --check && CARGO_TARGET_DIR=target/check cargo clippy --workspace --all-targets -- -D warnings
 	npx prettier --check .
 	npx eslint .
-	npx stylelint "src/**/*.css"
+	npx stylelint "src/**/*.css" "mobile/**/*.css"
 	ruff check && ruff format --check
 	swiftlint lint --strict --quiet
 	shellcheck tools/*.sh
@@ -43,7 +43,7 @@ lint:
 fmt:
 	cd src-tauri && cargo fmt --all
 	npx prettier --write .
-	npx stylelint "src/**/*.css" --fix
+	npx stylelint "src/**/*.css" "mobile/**/*.css" --fix
 	ruff check --fix && ruff format
 	python3 tools/license_headers.py
 
@@ -131,6 +131,14 @@ sign-check:
 ## Run the app in development, with hot reload (Vite on localhost:1440). HOST=1 lets it take the browser extensions' helper over, to try the Teams, Outlook and Slack sign-ins in it.
 dev:
 	BRAINSTEAD_DEV_HOST=$(HOST) npm run tauri dev
+
+## The mobile browser prototype, on the invented fixture vault: http://127.0.0.1:1450. VAULT=<folder> uses a copy of that vault (only ever read), without its sources/ unless SOURCES=1.
+mobile:
+	@python3 tools/mobile.py $(if $(VAULT),--vault "$(VAULT)") $(if $(SOURCES),--sources)
+
+## Delete the copies make mobile keeps.
+mobile-clean:
+	@python3 tools/mobile.py --clean
 
 ## List these targets.
 help:

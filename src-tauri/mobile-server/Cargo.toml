@@ -1,0 +1,21 @@
+[package]
+name = "brainstead-mobile-server"
+version = "0.1.0"
+description = "The mobile browser prototype's local server: two copies of a vault, one standing in for the phone and one for the desktop"
+authors = ["Wayne Davies"]
+license = "GPL-3.0-or-later"
+edition = "2021"
+publish = false
+
+[dependencies]
+brainstead-core = { path = "../core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+dirs = "7"
+walkdir = "2"
+percent-encoding = "2"
+tiny_http = "0.12"
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+
+[dev-dependencies]
+tempfile = "3"

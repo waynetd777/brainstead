@@ -339,19 +339,7 @@ pub async fn task_set_project(app: AppHandle, path: String, line: usize, line_te
             }
         }
         let svc = app.state::<VaultService>();
-        // Which of the line's links go to a project note, by the index (file name, then alias).
-        let targets: Vec<String> = brainstead_core::links::parse_links(&brainstead_core::markdown::lines(&line_text, 0))
-            .into_iter()
-            .map(|l| l.target)
-            .filter(|t| !t.is_empty())
-            .collect();
-        let resolved = svc.with_index(|ix, _| ix.resolve(&targets))?;
-        let to_project: Vec<String> = targets
-            .into_iter()
-            .zip(resolved)
-            .filter(|(t, r)| r.as_deref().is_some_and(projects::is_project_path) || projects::is_project_path(&format!("{t}.md")))
-            .map(|(t, _)| t)
-            .collect();
+        let to_project = projects::project_links(&line_text, |targets| svc.with_index(|ix, _| ix.resolve(targets)))?;
         let stem = project_path.as_deref().map(|p| brainstead_core::filename::stem(p).to_string());
         let verb = if project_path.is_some() { "Set the project of" } else { "Cleared the project of" };
         edit(&app, &path, line, &line_text, verb, |l| {

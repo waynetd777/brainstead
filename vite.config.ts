@@ -29,6 +29,6 @@ export default defineConfig(() => ({
     setupFiles: ["src/testSetup.ts"],
     // As for waitFor (src/testSetup.ts): room for a busy machine.
     testTimeout: 20_000,
-    include: ["src/**/*.test.{ts,tsx}", "extensions/**/*.test.js"],
+    include: ["src/**/*.test.{ts,tsx}", "mobile/src/**/*.test.ts", "extensions/**/*.test.js"],
   },
 }));

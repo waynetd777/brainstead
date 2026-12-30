@@ -1,0 +1,1384 @@
+/* Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later. */
+
+/* See LICENSE for the full text. */
+
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* The phone and tablet pages, over the desktop's tokens and note styles (src/styles.css). Text is
+   larger than the desktop's, and whatever is tapped is at least 44 points high. */
+
+:root {
+  --m-text: 17px;
+  --m-small: 14px;
+  --m-tiny: 12px;
+  --m-side: 16px;
+  --m-top: env(safe-area-inset-top, 0px);
+  --m-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* The prototype's frames: what the notch and the home bar take. */
+:root[data-device="phone"] {
+  --m-top: 54px;
+  --m-bottom: 28px;
+}
+
+:root[data-device="tablet"],
+:root[data-device="upright"] {
+  --m-top: 24px;
+  --m-bottom: 20px;
+}
+
+body {
+  font-size: var(--m-text);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+.m-app {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ground);
+}
+
+.m-app.wide {
+  flex-direction: row-reverse;
+}
+
+.m-app button {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+}
+
+.m-panes {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Each pane stacks by itself, so nothing in a page shows through the note lying over it. */
+.m-pane {
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--ground);
+}
+
+.m-main {
+  flex: 1;
+}
+
+.wide .m-main {
+  flex: 0 0 372px;
+  border-right: 1px solid var(--line);
+}
+
+/* Upright, the note gets the larger share. */
+@media (width < 1100px) {
+  .wide .m-main {
+    flex-basis: 308px;
+  }
+}
+
+.m-lists {
+  flex: 0 0 236px;
+  background: var(--side);
+  border-right: 1px solid var(--line);
+}
+
+.m-reading {
+  flex: 1;
+}
+
+.m-over {
+  position: absolute;
+  inset: 0;
+  animation: m-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes m-in {
+  from {
+    transform: translateX(30%);
+    opacity: 0;
+  }
+}
+
+.m-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 32px;
+  scrollbar-width: none;
+  position: relative;
+}
+
+.m-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* bars */
+.m-bar,
+.m-notebar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 52px;
+  padding: calc(var(--m-top) + 4px) var(--m-side) 4px;
+}
+
+.m-bar h1 {
+  flex: 1;
+  margin: 0;
+  font: 650 28px/1.2 var(--display);
+  letter-spacing: -0.02em;
+}
+
+.m-lists .m-bar h1 {
+  font-size: 20px;
+}
+
+.m-notebar {
+  border-bottom: 1px solid var(--line);
+}
+
+.m-notebar b {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.m-app .m-icon,
+.m-app .m-sync {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: var(--accent-ink);
+}
+
+.m-bar .m-icon,
+.m-notebar .m-icon {
+  margin-left: -12px;
+}
+
+.m-app .m-sync {
+  position: relative;
+  margin-right: -10px;
+  color: var(--ink3);
+}
+
+.m-app .m-sync.wait {
+  color: var(--amber);
+}
+
+.m-app .m-sync.bad {
+  color: var(--red);
+}
+
+.m-sync i {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  min-width: 17px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: currentcolor;
+  font: 600 11px/17px var(--sans);
+  text-align: center;
+}
+
+.m-sync i::first-line {
+  color: var(--ground);
+}
+
+.m-tabs {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 6px 8px calc(var(--m-bottom) + 4px);
+  background: var(--side);
+  border-top: 1px solid var(--line);
+}
+
+.wide .m-tabs {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 14px;
+  width: 80px;
+  padding: calc(var(--m-top) + 8px) 0 var(--m-bottom);
+  border-top: 0;
+  border-right: 1px solid var(--line);
+}
+
+.m-app .m-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 68px;
+  min-height: 48px;
+  border-radius: 12px;
+  color: var(--ink3);
+  font-size: var(--m-tiny);
+  font-weight: 500;
+}
+
+.m-tab i {
+  position: absolute;
+  top: 0;
+  left: calc(50% + 6px);
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 600 11px/18px var(--sans);
+  text-align: center;
+}
+
+.m-tab[aria-current] {
+  color: var(--accent-ink);
+}
+
+.m-app .m-add {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 48px;
+  border-radius: 16px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.m-app button:active {
+  opacity: 0.6;
+}
+
+/* lists */
+.m-hello {
+  margin: 0 var(--m-side) 8px;
+  color: var(--ink2);
+}
+
+.m-band {
+  margin: 20px var(--m-side) 4px;
+  color: var(--ink2);
+  font-size: var(--m-small);
+  font-weight: 600;
+}
+
+.m-band i {
+  margin-left: 4px;
+  color: var(--ink3);
+  font-style: normal;
+  font-weight: 500;
+}
+
+.m-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.m-row {
+  display: flex;
+  padding-left: 4px;
+}
+
+.m-app .m-tick {
+  flex: none;
+  display: grid;
+  place-items: start center;
+  width: 48px;
+  padding-top: 13px;
+}
+
+.m-tick span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.75px solid var(--ink3);
+  border-radius: 50%;
+}
+
+.done .m-tick span {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.m-app .m-rowbody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 50px;
+  padding: 12px var(--m-side) 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.m-words,
+.m-hit b {
+  overflow-wrap: break-word;
+  line-height: 1.35;
+  font-weight: 450;
+}
+
+.done .m-words {
+  color: var(--ink3);
+  text-decoration: line-through;
+}
+
+.m-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  color: var(--ink3);
+  font-size: var(--m-small);
+}
+
+.m-meta:empty {
+  display: none;
+}
+
+.m-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.m-meta .late {
+  color: var(--red);
+}
+
+.m-meta .now {
+  color: var(--accent-ink);
+}
+
+.m-app .m-meta .m-project {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m-app .m-list,
+.m-app .m-notelink {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px var(--m-side);
+  border-bottom: 1px solid var(--line);
+}
+
+.m-list span,
+.m-notelink span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.m-list svg,
+.m-notelink svg {
+  color: var(--ink3);
+}
+
+.m-list i {
+  color: var(--ink3);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.m-lists .m-list {
+  min-height: 46px;
+  border-bottom: 0;
+  font-size: 15px;
+}
+
+.m-lists .m-list svg:last-child {
+  display: none;
+}
+
+.m-lists .m-list[aria-current] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.m-pickbox {
+  outline: 0;
+  position: relative;
+}
+
+.m-listpick {
+  position: relative;
+  z-index: 5;
+  flex: none;
+  margin: 0 var(--m-side) 8px;
+}
+
+.m-app .m-listbtn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+}
+
+.m-listbtn span,
+.m-menu span {
+  flex: 1;
+}
+
+.m-listbtn svg,
+.m-menu svg {
+  flex: none;
+  color: var(--ink3);
+}
+
+.m-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  padding: 6px;
+  border: 1px solid var(--line2);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 12px 32px var(--scrim);
+}
+
+.m-app .m-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  color: var(--ink);
+  text-align: left;
+}
+
+.m-app .m-menu button[aria-checked="true"],
+.m-menu button[aria-checked="true"] svg {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.m-thought small,
+.m-hit small {
+  color: var(--ink3);
+  font-size: var(--m-small);
+}
+
+.m-empty {
+  max-width: 34ch;
+  margin: 48px auto;
+  padding: 0 var(--m-side);
+  color: var(--ink2);
+  text-align: center;
+}
+
+.m-down {
+  flex: none;
+  margin: 0;
+  padding: calc(var(--m-top) + 8px) var(--m-side) 8px;
+  background: var(--red-soft);
+  color: var(--red);
+  font-size: var(--m-small);
+}
+
+/* search */
+.m-search {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px var(--m-side) 4px;
+  padding-left: 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px var(--line2),
+    0 0 0 8px var(--ground);
+  color: var(--ink3);
+}
+
+.m-search:focus-within {
+  box-shadow:
+    0 0 0 2px var(--ring),
+    0 0 0 8px var(--ground);
+}
+
+.m-search input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  appearance: none;
+}
+
+.m-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.m-app .m-hit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 12px var(--m-side);
+  border-bottom: 1px solid var(--line);
+}
+
+.m-hit span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--ink2);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+/* One line of text to the clamp above, so an icon in it stays in the line. */
+.m-hit span > em {
+  font-style: normal;
+}
+
+.m-hit mark {
+  background: var(--hl-bg);
+  color: inherit;
+}
+
+/* a note */
+.m-app .m-notebar .m-findbtn {
+  margin: 0 -10px 0 0;
+}
+
+.m-find {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 2px 6px 2px var(--m-side);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink3);
+}
+
+.m-find input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0 8px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  appearance: none;
+}
+
+.m-find input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.m-find span {
+  font-size: var(--m-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.m-app .m-find .m-icon {
+  width: 40px;
+}
+
+.m-find .m-icon:disabled {
+  color: var(--line2);
+}
+
+.m-note {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.m-note .prose {
+  max-width: 68ch;
+  margin: 0 auto;
+  padding: 20px var(--m-side) 8px;
+  font-size: var(--m-text);
+  line-height: 1.55;
+  overflow-wrap: break-word;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.wide .m-note .prose {
+  padding: 28px 32px 8px;
+}
+
+/* A wide table or a long line of code scrolls by itself, not the page. */
+.m-note .prose table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.m-note .prose img {
+  max-width: 100%;
+}
+
+.m-note .prose li.task-list-item {
+  position: relative;
+  padding: 3px 0 3px 34px;
+}
+
+.m-note .prose input[type="checkbox"] {
+  position: absolute;
+  top: 5px;
+  left: 0;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}
+
+.m-links {
+  max-width: 68ch;
+  margin: 24px auto 0;
+}
+
+.m-actions {
+  margin: 14px 0;
+}
+
+.m-chip svg {
+  flex: none;
+}
+
+p.m-meta {
+  margin: 2px 0 10px;
+}
+
+p.m-meta:empty {
+  display: none;
+}
+
+.m-rename {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+}
+
+.m-rename input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+/* projects */
+.m-app .m-bar h1.m-name {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.m-sides {
+  flex: none;
+  margin: 0 var(--m-side) 10px;
+}
+
+.m-app .m-sides button {
+  flex: 1;
+  text-align: center;
+}
+
+.m-app .m-hit .m-meta {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.m-about {
+  padding: 4px var(--m-side) 8px;
+}
+
+.m-about p {
+  margin: 0 0 6px;
+  color: var(--ink2);
+}
+
+.m-none {
+  margin: 0;
+  padding: 8px var(--m-side) 12px;
+  color: var(--ink3);
+}
+
+.m-none.late,
+.m-hit .late {
+  color: var(--red);
+}
+
+.m-addnext {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 var(--m-side);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink3);
+}
+
+.m-addnext input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+
+.m-addnext:focus-within {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* an Inbox item, and what it can become */
+.m-app .m-thought {
+  display: block;
+  width: 100%;
+  padding: 12px var(--m-side);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  text-align: left;
+}
+
+.m-thought span {
+  display: block;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.m-hit small {
+  color: var(--ink3);
+  font-size: var(--m-small);
+}
+
+.m-thought small {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink3);
+  font-size: var(--m-small);
+}
+
+.m-kind {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  color: var(--ink2);
+  font-size: var(--m-small);
+}
+
+.m-kind span {
+  color: var(--ink3);
+}
+
+.m-words-box {
+  width: 100%;
+  margin: 12px 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  outline-color: var(--accent);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.4;
+  resize: none;
+}
+
+.m-field {
+  margin-bottom: 16px;
+}
+
+.m-field > b {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 550;
+}
+
+.m-hint {
+  margin: 14px 0 0;
+  color: var(--ink3);
+  font-size: var(--m-small);
+}
+
+.m-menu.inline {
+  position: static;
+  max-height: 280px;
+  margin-top: 6px;
+  overflow-y: auto;
+  box-shadow: none;
+}
+
+.m-app .m-chip:disabled {
+  opacity: 0.45;
+}
+
+/* a task beside its list, over the note it's in */
+.m-rows li[aria-current] {
+  background: var(--accent-soft);
+}
+
+.m-taskpane {
+  height: 100%;
+  overflow-y: auto;
+}
+
+.m-livesin {
+  margin: 18px 0;
+}
+
+.m-app .m-home {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+}
+
+.m-home span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m-home svg {
+  flex: none;
+  color: var(--ink3);
+}
+
+.m-taskhead {
+  padding: calc(var(--m-top) + 12px) 24px 24px;
+}
+
+.m-taskline {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.m-taskline .m-tasktext {
+  flex: 1;
+  min-width: 0;
+  padding-top: 8px;
+}
+
+.m-app .m-taskline .m-primary {
+  flex: none;
+  width: auto;
+  min-height: 44px;
+}
+
+.m-taskhead .m-chips {
+  gap: 6px;
+}
+
+.m-app .m-taskhead .m-chip {
+  padding: 0 10px;
+}
+
+/* sheets */
+.m-scrim {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: var(--scrim);
+}
+
+.m-sheet {
+  width: 100%;
+  max-width: 560px;
+  max-height: 86%;
+  overflow-y: auto;
+  padding: 20px var(--m-side) calc(var(--m-bottom) + 16px);
+  border-radius: 20px 20px 0 0;
+  outline: 0;
+  background: var(--surface);
+  animation: m-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* In the corner, the words flowing round it; it stays there when the panel scrolls. */
+.m-app .m-close {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  float: right;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -14px -8px 0 8px;
+}
+
+.m-close svg {
+  box-sizing: content-box;
+  padding: 7px;
+  border-radius: 50%;
+  background: var(--sunk);
+  color: var(--ink2);
+}
+
+@keyframes m-up {
+  from {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+}
+
+.wide .m-scrim {
+  align-items: center;
+}
+
+.wide .m-sheet {
+  padding-bottom: 20px;
+  border-radius: 20px;
+}
+
+.m-tasktext {
+  margin: 0 0 16px;
+  font-size: 19px;
+  font-weight: 550;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.m-date {
+  margin-bottom: 18px;
+}
+
+.m-datehead {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.m-datehead b,
+.m-livesin b {
+  font-weight: 550;
+}
+
+.m-datehead span {
+  flex: 1;
+  color: var(--ink3);
+}
+
+.m-app .m-link {
+  min-height: 32px;
+  padding: 0 4px;
+  color: var(--accent-ink);
+  font-weight: 500;
+}
+
+.m-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.m-app .m-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  font-size: 15px;
+}
+
+.m-app .m-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.m-app .m-chip[aria-expanded="true"] {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* a month to pick a day from */
+.m-cal {
+  max-width: 420px;
+  margin-top: 10px;
+  padding: 6px 8px 10px;
+  border: 1px solid var(--line2);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.m-calhead {
+  display: flex;
+  align-items: center;
+  padding-left: 10px;
+}
+
+.m-calhead b {
+  flex: 1;
+  font-weight: 600;
+}
+
+.m-calweek {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.m-calweek span {
+  padding: 4px 0;
+  color: var(--ink3);
+  font-size: 12px;
+  text-align: center;
+}
+
+.m-app .m-calweek button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  min-width: 0;
+  height: 44px;
+  border: 2px solid var(--surface);
+  border-radius: 12px;
+  color: var(--ink);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.m-app .m-calweek button.out {
+  color: var(--ink3);
+}
+
+.m-app .m-calweek button[aria-current] {
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+.m-app .m-calweek button:active {
+  background: var(--accent-soft);
+}
+
+.m-app .m-calweek button[aria-selected="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.m-sheet .m-notelink {
+  margin: 0 0 16px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--sunk);
+}
+
+.m-app .m-primary {
+  width: 100%;
+  min-height: 50px;
+  padding: 0 20px;
+  border-radius: 14px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  text-align: center;
+}
+
+.m-app .m-primary:disabled {
+  background: var(--line);
+  color: var(--ink3);
+}
+
+.m-capture {
+  width: calc(100% - 48px);
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: 19px/1.4 var(--sans);
+  resize: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.m-capturebar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.m-capturebar .m-primary {
+  flex: 1;
+}
+
+.m-seg {
+  display: flex;
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--sunk);
+}
+
+.m-app .m-seg button {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 11px;
+  color: var(--ink2);
+}
+
+.m-app .m-seg button[aria-pressed="true"] {
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line2);
+  color: var(--ink);
+}
+
+.m-sheettitle {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.m-quiet {
+  margin: 0 0 16px;
+  color: var(--ink2);
+}
+
+.m-problem {
+  margin-bottom: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--red-soft);
+  overflow-wrap: break-word;
+}
+
+.m-problem p {
+  margin: 4px 0;
+  color: var(--ink2);
+  font-size: 15px;
+}
+
+.m-sheet .m-band {
+  margin: 8px 0 4px;
+}
+
+.m-plain {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.m-plain li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: break-word;
+}
+
+/* The desktop's message, above the tabs and big enough to tap. */
+.m-app .toast {
+  bottom: calc(var(--m-bottom) + 76px);
+  max-width: calc(100vw - 32px);
+  font-size: 15px;
+}
+
+.m-app .toast .btn {
+  min-height: 40px;
+  padding: 0 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-over,
+  .m-sheet {
+    animation: none;
+  }
+}
+
+/* an upright tablet's search results */
+.wide .m-main.full {
+  flex: 1;
+  border-right: 0;
+}
+
+/* forms */
+.m-input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.m-field .m-chips + .m-input {
+  margin-top: 8px;
+}
+
+label.m-field {
+  display: block;
+}
+
+.m-app .m-center {
+  display: block;
+  margin: 8px auto 0;
+  padding: 10px 16px;
+  text-align: center;
+}
+
+.m-app .m-from {
+  margin: 0 0 14px;
+}
+
+.m-app .m-bad {
+  color: var(--red);
+}
+
+.m-paired {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.m-paired > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.m-paired small {
+  display: block;
+  color: var(--ink3);
+  font-size: var(--m-small);
+}
+
+/* first run */
+.m-setup main {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: var(--m-top) 24px calc(var(--m-bottom) + 6vh);
+}
+
+.m-setup main > svg {
+  margin: 0 auto 20px;
+  color: var(--accent);
+}
+
+.m-setup h1 {
+  margin: 0 0 12px;
+  font: 650 26px/1.2 var(--display);
+  letter-spacing: -0.02em;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.m-setup p {
+  margin: 0 0 14px;
+  color: var(--ink2);
+  text-align: center;
+  text-wrap: pretty;
+}
+
+.m-setup .m-primary {
+  margin-top: 14px;
+}
+
+.m-setup .m-code {
+  min-height: 64px;
+  font: 600 32px/1 var(--mono);
+  letter-spacing: 0.2em;
+  text-align: center;
+}
+
+.m-setup .m-wrong {
+  margin: 10px 0 0;
+  color: var(--red);
+}
+
+.m-progress {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--line);
+}
+
+.m-progress i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--accent);
+  transition: width 0.12s linear;
+}
