@@ -173,6 +173,8 @@ export interface SummarySchedule {
   briefEnabled?: boolean;
   /** HH:MM, local; 07:00 when unset. */
   briefTime?: string;
+  /** YYYY-MM-DD, the first day back: until then briefs wait. A day gone by means not away. */
+  awayUntil?: string;
 }
 
 export interface WeeklyReviewTime {
@@ -203,6 +205,8 @@ export interface ReviewRun {
   undone: boolean;
   /** The chat file holding the run. */
   chat: string | null;
+  /** A scheduled brief with nothing to say: none was written. */
+  nothing?: boolean;
 }
 
 export interface ReviewsStatus {

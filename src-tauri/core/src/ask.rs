@@ -932,11 +932,16 @@ pub struct Parser {
     block: Option<String>,
     /// Claude: where the text stood when the message being streamed began, until it stops.
     message: Option<usize>,
+    /// Claude: where the text stood as each block of that message began, by the block's index.
+    blocks: Vec<(u64, usize)>,
+    /// Claude: the CLI gave up on a message and nothing has been streamed since, so the answer may
+    /// come only in the result.
+    abandoned: bool,
 }
 
 impl Parser {
     pub fn new(cli: Cli) -> Parser {
-        Parser { cli, text: String::new(), session: None, error: None, block: None, message: None }
+        Parser { cli, text: String::new(), session: None, error: None, block: None, message: None, blocks: Vec::new(), abandoned: false }
     }
 
     /// Text written after a search is a new block; without a break it runs on from the text
@@ -978,15 +983,29 @@ impl Parser {
                         self.text.truncate(at);
                     }
                     self.message = Some(self.text.len());
+                    self.blocks.clear();
                 }
                 if ev["type"] == "message_stop" {
+                    // Newer CLIs end a message they gave up on with a stop of their own, saying from
+                    // which block nothing will be kept; what follows is the whole answer again.
+                    let gone = [&ev["abandoned_blocks"], &v["abandoned_blocks"]].into_iter().find_map(|a| a["from_block_index"].as_u64());
+                    if let Some(from) = gone {
+                        if let Some((_, at)) = self.blocks.iter().find(|(i, _)| *i >= from) {
+                            self.text.truncate(*at);
+                        }
+                        self.abandoned = true;
+                    }
                     self.message = None;
                 }
-                if ev["type"] == "content_block_start" && ev["content_block"]["type"] == "text" {
-                    self.separate(out);
+                if ev["type"] == "content_block_start" {
+                    self.blocks.push((ev["index"].as_u64().unwrap_or(0), self.text.len()));
+                    if ev["content_block"]["type"] == "text" {
+                        self.separate(out);
+                    }
                 }
                 if ev["type"] == "content_block_delta" && ev["delta"]["type"] == "text_delta" {
                     if let Some(t) = ev["delta"]["text"].as_str() {
+                        self.abandoned = false;
                         self.push(t, out);
                     }
                 }
@@ -1031,10 +1050,10 @@ impl Parser {
                 }
                 if v["is_error"].as_bool() == Some(true) {
                     self.error = Some(v["result"].as_str().unwrap_or("Claude returned an error").into());
-                } else if self.text.is_empty() {
-                    if let Some(r) = v["result"].as_str() {
-                        self.text = r.into();
-                        out.push(Event::Text { text: r.into() });
+                } else if self.text.is_empty() || self.abandoned {
+                    if let Some(r) = v["result"].as_str().filter(|r| !r.is_empty()) {
+                        self.separate(out);
+                        self.push(r, out);
                     }
                 }
                 let window = v["modelUsage"].as_object().and_then(|m| m.values().filter_map(|x| x["contextWindow"].as_u64()).max());
@@ -1780,6 +1799,25 @@ mod tests {
             (delta("Let me look."), delta("**Launch** moved. Initiatives: [["), delta("**Launch** moved. Initiatives: [[Orbit]]"));
         let (_, p) = feed(Cli::Claude, &[start, block, &a, stop, start, block, &b, start, block, &c, stop]);
         assert_eq!(p.finish(true, "").text, "Let me look.\n\n**Launch** moved. Initiatives: [[Orbit]]");
+    }
+
+    /// A newer CLI closes the message it gave up on itself: that isn't a finished answer.
+    #[test]
+    fn claude_abandoned_message_is_dropped() {
+        let start = r#"{"type":"stream_event","event":{"type":"message_start","message":{}}}"#;
+        let stop = r#"{"type":"stream_event","event":{"type":"message_stop"}}"#;
+        let gone = r#"{"type":"stream_event","event":{"type":"message_stop","abandoned_blocks":{"from_block_index":0}}}"#;
+        let block = r#"{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"text"}}}"#;
+        let delta = |t: &str| {
+            format!(r#"{{"type":"stream_event","event":{{"type":"content_block_delta","delta":{{"type":"text_delta","text":"{t}"}}}}}}"#)
+        };
+        let (a, b, c) = (delta("Let me look."), delta("Worked on the"), delta("Worked on the launch."));
+        let (_, p) = feed(Cli::Claude, &[start, block, &a, stop, start, block, &b, gone, start, block, &b, gone, start, block, &c, stop]);
+        assert_eq!(p.finish(true, "").text, "Let me look.\n\nWorked on the launch.");
+        // Asked again without streaming: the answer is only in the result.
+        let result = r#"{"type":"result","is_error":false,"result":"Worked on the launch."}"#;
+        let (_, p) = feed(Cli::Claude, &[start, block, &a, stop, start, block, &b, gone, result]);
+        assert_eq!(p.finish(true, "").text, "Let me look.\n\nWorked on the launch.");
     }
 
     #[test]

@@ -22,10 +22,11 @@ import {
 import { Icon } from "./icons";
 import { openReviewRun, selectReviewRun } from "./askState";
 import { nav } from "./nav";
+import { localToday } from "./md/taskQuery";
 import { settings, useStore } from "./store";
 import { toast } from "./Toast";
 import { Popover, Switch } from "./ui";
-import { DatePicker } from "./DatePicker";
+import { DateField, DatePicker, fmtLongDate } from "./DatePicker";
 import { fmtShortDate } from "./md/dates";
 import { DocButton, useIsGone } from "./docButton";
 import { AutomatedTools } from "./AutomatedTools";
@@ -121,6 +122,8 @@ export function Jobs() {
   const sch = { ...DEFAULT_SCHEDULE, ...s.summaries };
   const here = !!s.summariesHere;
   const set = (patch: Partial<SummarySchedule>) => settings.update({ summaries: { ...sch, ...patch } });
+  // A day gone by is no longer away.
+  const away = sch.awayUntil && sch.awayUntil > localToday() ? sch.awayUntil : null;
   const [dailyFor, setDailyFor] = useState("");
   const runNow = (kind: "daily" | "weekly" | "brief", day?: string) =>
     api
@@ -192,6 +195,28 @@ export function Jobs() {
           <Switch label="Hold the summaries for me" on={!!s.holdSummaries} onChange={(v) => settings.update({ holdSummaries: v })} />
         </div>
       </div>
+      <div className="card">
+        <div className="srow">
+          <Icon name="calendar" className={away ? "tint-accent" : "tint-off"} />
+          <div className="t">
+            <div className="pt">Away until</div>
+            <div className="faint">
+              {away
+                ? `Briefs wait until ${fmtLongDate(away)}, unless something new is due before then.`
+                : "Your first day back: briefs wait until then, and that day's covers what you missed."}{" "}
+              <LearnMore topic="settings-jobs" section="Pause the brief while you're away" />
+            </div>
+          </div>
+          <DateField
+            label="Away until"
+            value={away}
+            onChange={(d) => {
+              if (d && d <= localToday()) return toast("Pick a day after today: it's your first day back.");
+              set({ awayUntil: d ?? undefined });
+            }}
+          />
+        </div>
+      </div>
       {here && s.readOnly && !s.holdSummaries && (
         <p className="faint">Read-only is on: scheduled summaries are held in Changes, and Run now needs it off in Settings › Vault.</p>
       )}
@@ -232,7 +257,7 @@ export function Jobs() {
         <div className={`job ${here ? "" : "off"}`}>
           <div className="t">
             <div className="pt">Daily brief</div>
-            <div className="faint">Today&apos;s note in Briefs/: what came in, your actions and what you&apos;re waiting for.</div>
+            <div className="faint">A note in Briefs/: what came in, what changed, what&apos;s due soon and who to chase.</div>
             <RunLine run={last("brief")} next={here && sch.briefEnabled ? (st?.next.brief ?? null) : null} running={running("brief")} />
           </div>
           <label className="jtime">
@@ -306,7 +331,7 @@ function RunLine({ run, next, running }: { run: ReviewRun | null; next: string |
   if (running) bits.push("Running now");
   else if (run)
     bits.push(
-      `Last run ${when(run.startedAt)}${run.status === "error" ? " · failed" : run.file ? ` · ${run.file.replace(/\.md$/, "")}` : ""}`,
+      `Last run ${when(run.startedAt)}${run.status === "error" ? " · failed" : run.nothing ? " · nothing to say" : run.file ? ` · ${run.file.replace(/\.md$/, "")}` : ""}`,
     );
   if (next) bits.push(`next ${when(next)}`);
   return <div className="faint">{bits.join(" · ") || "Not run yet"}</div>;
@@ -333,7 +358,9 @@ function RunRow({ r }: { r: ReviewRun }) {
               ? " · undone"
               : r.file
                 ? ` · ${r.replaced ? "replaced its block in" : "written to"} ${r.file}`
-                : ""}
+                : r.nothing
+                  ? " · nothing to say, so none was written"
+                  : ""}
         </div>
       </div>
       {r.chat && (

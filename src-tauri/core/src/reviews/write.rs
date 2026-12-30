@@ -88,6 +88,31 @@ fn one_block(block: &str) -> String {
     out.join("\n").trim_end_matches('\n').to_string()
 }
 
+/// What a weekly summary written while the user is away says under its heading.
+pub const AWAY_LINE: &str = "*Written while you were away: what's stuck, last week's commitments and next week are left out.*";
+/// The weekly sections that ask something of the user, left out while they're away.
+const ASKING: [&str; 3] = ["### What's stuck", "### Last week's commitments", "### Next week"];
+
+/// A weekly block without the sections that ask something of the user, and a line saying so.
+pub fn while_away(block: &str) -> String {
+    let (block, _) = to_lf(block);
+    let mut out: Vec<&str> = Vec::new();
+    let mut dropping = false;
+    for (i, l) in block.split('\n').enumerate() {
+        let t = l.trim().replace('’', "'");
+        if t.starts_with("## ") || t.starts_with("### ") {
+            dropping = ASKING.contains(&t.as_str());
+        }
+        if !dropping {
+            out.push(l);
+        }
+        if i == 0 {
+            out.extend(["", AWAY_LINE]);
+        }
+    }
+    out.join("\n").trim_end().to_string()
+}
+
 /// The part of a weekly block the user writes at the end of the guided weekly review.
 pub const YOUR_REVIEW: &str = "### Your review";
 
@@ -183,14 +208,18 @@ pub fn log_insert(text: &str, entry: &str) -> String {
 }
 
 /// The block in the model's answer: from the line that is exactly `heading` to the end, without
-/// a code fence around it or anything said before it. Err when the heading isn't there or
-/// nothing follows it.
+/// a code fence around it or anything said before it. An answer with the heading more than once
+/// was begun again, so the last one with anything under it is the whole block. Err when the
+/// heading isn't there or nothing follows it.
 pub fn extract_block(answer: &str, heading: &str) -> Result<String, String> {
     let (answer, _) = to_lf(answer);
     let lines: Vec<&str> = answer.split('\n').collect();
-    let start = lines
+    let start = lines.iter().enumerate().filter(|(_, l)| l.trim() == heading.trim()).map(|(i, _)| i).collect::<Vec<_>>();
+    let start = *start
         .iter()
-        .position(|l| l.trim() == heading.trim())
+        .rev()
+        .find(|&&i| lines[i + 1..].iter().any(|l| !l.trim().is_empty() && !l.trim_start().starts_with("```")))
+        .or(start.first())
         .ok_or_else(|| format!("The answer doesn't contain the heading “{}”.", heading.trim()))?;
     let fence = |l: &str| {
         let t = l.trim_start();
@@ -213,6 +242,26 @@ mod tests {
 
     fn s(v: &serde_json::Value) -> &str {
         v.as_str().unwrap_or("")
+    }
+
+    #[test]
+    fn an_answer_begun_again_gives_only_the_last_whole_one() {
+        let h = "## Daily summary 2026-10-02";
+        let a = format!(
+            "{h}\n\n- **Wrote**\n  - half a li\n\n{h}\n\n- **Wrote**\n  - half a line, th\n\n{h}\n\n- **Wrote**\n  - A whole line.\n"
+        );
+        assert_eq!(extract_block(&a, h).unwrap(), format!("{h}\n\n- **Wrote**\n  - A whole line."));
+        // The heading said again at the end with nothing under it isn't the block.
+        assert_eq!(extract_block(&format!("{h}\n\n- A.\n\n{h}\n"), h).unwrap(), format!("{h}\n\n- A.\n\n{h}"));
+    }
+
+    #[test]
+    fn a_weekly_while_away_asks_nothing() {
+        let b = "## Weekly summary 2026-W52\n\n*Week of*\n\n### Get Current\n\nA.\n\n### What’s stuck\n\n- B\n\n### Last week's commitments\n\n- C\n\n### Next week\n\n1. D\n\n### Snapshot\n\n- E";
+        assert_eq!(
+            while_away(b),
+            format!("## Weekly summary 2026-W52\n\n{AWAY_LINE}\n\n*Week of*\n\n### Get Current\n\nA.\n\n### Snapshot\n\n- E")
+        );
     }
 
     #[test]

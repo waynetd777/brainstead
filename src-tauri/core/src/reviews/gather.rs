@@ -288,6 +288,8 @@ fn in_window(day: &str, w: &Window) -> bool {
     w.start.as_str() <= day && day <= w.end.as_str()
 }
 
+const BRIEFS: &str = "Briefs/";
+
 fn vault_in(root: &Path, index: &Index, w: &Window, now: NaiveDateTime, zone: Zone) -> Result<ReviewInputs> {
     let all = files(index, zone)?;
     let wiki_pages: Vec<&FileInfo> = all.iter().filter(|f| f.layer == "wiki" && is_wiki_page(&f.path)).collect();
@@ -295,6 +297,10 @@ fn vault_in(root: &Path, index: &Index, w: &Window, now: NaiveDateTime, zone: Zo
 
     let mut journals: BTreeMap<String, Vec<FileRow>> = BTreeMap::new();
     for f in all.iter().filter(|f| f.layer == "note" && f.path.ends_with(".md") && in_window(f.journal_day(), w)) {
+        // The daily brief is Brainstead's, not something the user wrote.
+        if f.path.starts_with(BRIEFS) {
+            continue;
+        }
         let key = PREFIX.captures(name_of(&f.path)).map_or("Other".to_string(), |c| c[1].to_string());
         journals.entry(key).or_default().push(FileRow { file: f.path.clone(), modified: f.day.clone(), size_bytes: f.size });
     }
@@ -423,8 +429,12 @@ fn weekly(
         task(TaskQuery { status: Status::NotDone, tags_include: vec!["#someday-maybe".into()], sort: Sort::Manual, ..Default::default() })?;
 
     let texts: Vec<String> =
-        review_files(w, STUCK_WEEKS).iter().filter_map(|n| find_note(all, n).first().map(|f| read(root, &f.path))).collect();
-    let stuck = stuck(&open, &review_blocks(&texts), w.label(), STUCK_WEEKS, 5);
+        review_files(w, STUCK_WEEKS + AWAY_WEEKS).iter().filter_map(|n| find_note(all, n).first().map(|f| read(root, &f.path))).collect();
+    // A summary written while the user was away lists nothing stuck and no commitments: the
+    // comparison, and closing last week's loops, look past it.
+    let mut blocks = review_blocks(&texts);
+    blocks.retain(|(_, b)| !b.contains(super::write::AWAY_LINE));
+    let stuck = stuck(&open, &blocks, w.label(), STUCK_WEEKS, 5);
 
     // Last week's block, wherever it is: the new file first, under either heading.
     let previous_review = target::with_old(&w.prev_file).iter().find_map(|name| {
@@ -435,6 +445,14 @@ fn weekly(
             .find_map(|h| super::write::block_bounds(&lines, h))
             .map(|(a, b)| lines[a..b].join("\n").trim_end().to_string())
     });
+    let previous_review = match previous_review {
+        Some(p) if p.contains(super::write::AWAY_LINE) => blocks
+            .iter()
+            .find(|(week, _)| week.as_str() < w.label())
+            .map(|(_, b)| b.trim_end().trim_end_matches("---").trim_end().to_string())
+            .or(Some(p)),
+        p => p,
+    };
 
     let your_review = find_note(all, &super::note::file_name(w.label()))
         .first()
@@ -458,6 +476,8 @@ fn weekly(
 
 /// How many weekly summaries before this one a task must be in to count as stuck.
 const STUCK_WEEKS: usize = 2;
+/// How many more are read, to look past ones written while the user was away.
+const AWAY_WEEKS: usize = 6;
 
 /// The monthly files holding this week's summary and those of the `prior` weeks before it, under
 /// their new names and their old. A week is filed by its Sunday, so the week two back can be in

@@ -27,7 +27,7 @@ pub use gather::{gather, render, ReviewInputs};
 pub use latest::{latest, Latest};
 pub use schedule::{ReviewKind, ScheduleSettings, Weekday, WeeklyReview};
 pub use target::{Target, Window};
-pub use write::{extract_block, log_entry, log_insert, upsert, Upsert};
+pub use write::{extract_block, log_entry, log_insert, upsert, while_away, Upsert};
 
 /// What the model is told to do for a daily review, after the skill of the same name.
 pub const DAILY_REVIEW: &str = include_str!("../../workflows/daily-review.md");

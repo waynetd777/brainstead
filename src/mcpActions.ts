@@ -1875,7 +1875,9 @@ export function summaryRunLine(r: ReviewRun, changes: ChangeRow[]): string {
               ? `held in Changes for ${r.file ?? "its note"}`
               : r.file
                 ? `${r.replaced ? "replaced its block in" : "written to"} ${r.file}`
-                : r.status;
+                : r.nothing
+                  ? "nothing to say, so none was written"
+                  : r.status;
   const change = !c
     ? ""
     : c.status === "applied"
@@ -3949,7 +3951,7 @@ async function taskLists(a: Args): Promise<string> {
 // ---- Settings
 
 type SettingKind =
-  "bool" | "time" | "text" | "number" | "day" | "theme" | "choice" | "model" | "speed" | "size" | "percent" | "shortcut" | "panes";
+  "bool" | "time" | "date" | "text" | "number" | "day" | "theme" | "choice" | "model" | "speed" | "size" | "percent" | "shortcut" | "panes";
 /** A choice setting's choices, as its menu offers them: each value and how the screen names it. */
 type Choices = () => Promise<[string, string][]> | [string, string][];
 /** What the settings tool can change, by key: its pane, label, kind and default, a choice's
@@ -4102,6 +4104,7 @@ const settingRows = (): SettingRow[] => [
   ["summaries.weeklyTime", "Automations", "Weekly summary time", "time", null],
   ["summaries.briefEnabled", "Automations", "Daily brief", "bool", false],
   ["summaries.briefTime", "Automations", "Daily brief time", "time", null],
+  ["summaries.awayUntil", "Automations", "Away until (your first day back, YYYY-MM-DD)", "date", null, undefined, "not away"],
   ["weeklyReview.day", "Automations", "Weekly review day", "day", null],
   ["weeklyReview.time", "Automations", "Weekly review time", "time", null],
   ["weekprepEnabled", "Automations", "Prepare the weekly review", "bool", true],
@@ -4257,6 +4260,14 @@ async function settingsTool(a: Args): Promise<string> {
     if (typeof v !== "boolean") throw new Error(`${key} is true or false.`);
   } else if (kind === "time") {
     if (typeof v !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) throw new Error(`${key} is a time, HH:MM.`);
+  } else if (kind === "date") {
+    const d = String(v ?? "");
+    const at = new Date(`${d}T12:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(at.getTime()) || at.toISOString().slice(0, 10) !== d)
+      throw new Error(`${key} is a date, YYYY-MM-DD, or null for ${none}.`);
+    // As the screen's picker: the first day back is still to come.
+    if (d <= localToday()) throw new Error(`${key} is the first day back, so a day after today.`);
+    v = d;
   } else if (kind === "day") {
     v = String(v ?? "")
       .slice(0, 3)

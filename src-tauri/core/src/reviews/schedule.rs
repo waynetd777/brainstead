@@ -64,6 +64,10 @@ pub struct ScheduleSettings {
     pub brief_enabled: bool,
     #[serde(default = "brief_time")]
     pub brief_time: String,
+    /// `YYYY-MM-DD`, the user's first day back: until then the brief waits (but for something new
+    /// due before it) and the weekly summary asks nothing of them. A day gone by means not away.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub away_until: Option<String>,
 }
 
 fn brief_time() -> String {
@@ -104,6 +108,7 @@ impl Default for ScheduleSettings {
             weekly_time: "16:00".into(),
             brief_enabled: false,
             brief_time: brief_time(),
+            away_until: None,
         }
     }
 }
@@ -116,7 +121,16 @@ impl ScheduleSettings {
                 return Err(format!("summaries.{k} must be HH:MM (24-hour)"));
             }
         }
+        if self.away_until.as_deref().is_some_and(|d| d.len() != 10 || NaiveDate::parse_from_str(d, "%Y-%m-%d").is_err()) {
+            return Err("summaries.awayUntil must be a date, YYYY-MM-DD".into());
+        }
         Ok(())
+    }
+
+    /// The first day back, when `today` is before it.
+    pub fn away(&self, today: NaiveDate) -> Option<NaiveDate> {
+        let d = NaiveDate::parse_from_str(self.away_until.as_deref()?, "%Y-%m-%d").ok()?;
+        (today < d).then_some(d)
     }
 
     /// Which kinds' schedules differ in `next`. A changed (or newly enabled) kind has its last run

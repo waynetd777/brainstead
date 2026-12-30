@@ -45,7 +45,7 @@ The To process card is the one list of what needs you. When the right rail is un
 - **Weekly review day** with **Start**, from the review's time on its day until the end of the next day (Friday 16:00 unless changed in [Settings › Automations](app:settings/jobs)). While a review is paused it shows **Weekly review, paused** with **Carry on**. Either goes straight into the [Weekly review](app:weekly).
 
 ## Read the daily and weekly summaries
-The **Daily brief** card, while the brief is on, shows today's or the most recent brief, folded to one line the same way; **Open note** opens it. The **Daily summary** card shows today's or the most recent daily summary, folded to one line: its date, and whether a run is going or when the next is due. Click the line to open or fold it; Brainstead remembers. **Open note** opens the summary note at that day's heading.
+The **Daily brief** card, while the brief is on, shows today's or the most recent brief, folded to one line the same way; **Open note** opens it. No brief is written on a day with nothing to say, or while you're [away](help:settings-jobs). The **Daily summary** card shows today's or the most recent daily summary, folded to one line: its date, and whether a run is going or when the next is due. Click the line to open or fold it; Brainstead remembers. **Open note** opens the summary note at that day's heading.
 
 The **Weekly summary** card above it works the same way. Both show when **Brainstead runs the daily and weekly summaries** is on in [Settings › Automations](app:settings/jobs), or when there's a summary to show.
 

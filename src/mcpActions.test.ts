@@ -1536,6 +1536,12 @@ describe("MCP actions", () => {
       expect(await run("settings")).toMatch(/Weekly review day: "thu"/);
       await run("settings", { action: "set", key: "summaries.dailyTime", value: "07:00" });
       expect(settings.get().summaries?.dailyTime).toBe("07:00");
+      await run("settings", { action: "set", key: "summaries.awayUntil", value: "2999-01-04" });
+      expect(settings.get().summaries?.awayUntil).toBe("2999-01-04");
+      await expect(run("settings", { action: "set", key: "summaries.awayUntil", value: "2999-02-30" })).rejects.toThrow(/YYYY-MM-DD/);
+      await expect(run("settings", { action: "set", key: "summaries.awayUntil", value: "2020-01-04" })).rejects.toThrow(/after today/);
+      await run("settings", { action: "set", key: "summaries.awayUntil", value: null });
+      expect(settings.get().summaries?.awayUntil).toBeUndefined();
       expect(settings.get().weeklyReview).toEqual({ day: "thu", time: "16:00" });
       await expect(run("settings", { action: "set", key: "readOnly", value: false })).rejects.toThrow(/the user's/);
       await expect(run("settings", { action: "set", key: "dailyCheckTime", value: "25:00" })).rejects.toThrow(/HH:MM/);

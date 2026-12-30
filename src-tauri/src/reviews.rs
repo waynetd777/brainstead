@@ -18,6 +18,7 @@ use std::sync::Mutex;
 
 use brainstead_core::ask::Event;
 use brainstead_core::ask::Job;
+use brainstead_core::brief::Snapshot;
 use brainstead_core::chats::{Chat, Item, Summary};
 use brainstead_core::proposals::{Kind, Origin};
 use brainstead_core::reviews::{self, schedule, ReviewKind, Target, Upsert, Window};
@@ -53,6 +54,9 @@ pub struct Run {
     pub undone: bool,
     /// The run's chat file.
     pub chat: Option<String>,
+    /// It finished with nothing to say, so nothing was written (a scheduled brief).
+    #[serde(default)]
+    pub nothing: bool,
 }
 
 /// What a run changed, to undo it: each file's text before (None: it didn't exist) and the
@@ -317,9 +321,75 @@ fn tick(app: &AppHandle) {
     let last = rv.state.lock().unwrap().last();
     let due = schedule::compute_due(&s.summaries, &last, now());
     let running = rv.running.lock().unwrap().clone();
+    if s.summaries.brief_enabled && !briefs_file().exists() {
+        seed_briefs(app);
+    }
     for d in schedule::to_start(&due, &running) {
+        // While the user is away a brief is only for what can't wait: with nothing, no run at all.
+        if d.kind == ReviewKind::Brief && s.summaries.away(d.due_at.date()).is_some() && !away_has_news(app, d.due_at.date()) {
+            rv.stamp(&[ReviewKind::Brief]);
+            let _ = app.emit("reviews-changed", ());
+            continue;
+        }
         start(app, d.kind, d.due_at, "schedule");
     }
+}
+
+/// What each brief knew (`brainstead_core::brief::Snapshot`), oldest first.
+fn briefs_file() -> PathBuf {
+    dir().join("briefs.json")
+}
+
+const KEEP_BRIEFS: usize = 60;
+
+fn briefs() -> Vec<Snapshot> {
+    std::fs::read(briefs_file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+}
+
+fn save_briefs(kept: &[Snapshot]) {
+    if let Ok(json) = serde_json::to_vec(kept) {
+        let _ = std::fs::create_dir_all(dir());
+        if let Err(e) = write::write_atomic(&briefs_file(), &json, false) {
+            crate::applog!("couldn't keep what the brief knew: {e}");
+        }
+    }
+}
+
+/// Keeps what a written brief knew, in place of an earlier one for its day.
+fn keep_brief(s: Snapshot) {
+    let mut kept = briefs();
+    kept.retain(|k| k.day != s.day);
+    kept.push(s);
+    kept.sort_by(|a, b| a.day.cmp(&b.day));
+    let n = kept.len();
+    kept.drain(..n.saturating_sub(KEEP_BRIEFS));
+    save_briefs(&kept);
+}
+
+/// The first time, what the latest brief on file knew, from its text: briefs from before
+/// snapshots were kept listed every action.
+fn seed_briefs(app: &AppHandle) {
+    let Some(root) = app.state::<VaultService>().root() else { return };
+    let latest = reviews::latest(ReviewKind::Brief, now().date(), |p| std::fs::read_to_string(root.join(p)).ok());
+    let made = app.state::<Reviews>().state.lock().unwrap().last().brief;
+    let seed = latest.and_then(|l| {
+        let day = chrono::NaiveDate::parse_from_str(&l.label, "%Y-%m-%d").ok()?;
+        let at = made.filter(|t| t.date() == day).unwrap_or(day.and_hms_opt(0, 0, 0)?);
+        brainstead_core::brief::from_note(&l.text, &l.label, epoch_ms(at))
+    });
+    save_briefs(&seed.into_iter().collect::<Vec<_>>());
+}
+
+fn epoch_ms(t: NaiveDateTime) -> i64 {
+    t.and_local_timezone(Local).earliest().map_or(0, |t| t.timestamp_millis())
+}
+
+/// Whether something new is due before the user is back.
+fn away_has_news(app: &AppHandle, day: chrono::NaiveDate) -> bool {
+    let until = app.state::<AppState>().settings.lock().unwrap().summaries.away(day);
+    let (Some(root), Some(until)) = (app.state::<VaultService>().root(), until) else { return false };
+    let inputs = brainstead_core::brief::gather(&root, &day.to_string(), i64::MAX, |_| false);
+    brainstead_core::brief::while_away(&inputs, &briefs(), &until.to_string()).is_some()
 }
 
 /// A run's file as it is now: its new name when the old one is gone and the new one is there.
@@ -399,6 +469,7 @@ fn start_for(app: &AppHandle, kind: ReviewKind, target: Target, trigger: &str) -
             replaced: false,
             undone: false,
             chat: None,
+            nothing: false,
         });
         let n = s.runs.len();
         if n > KEEP_RUNS {
@@ -460,15 +531,25 @@ fn run(app: &AppHandle, id: &str, kind: ReviewKind, w: Window, model: &str, retr
         ..Default::default()
     };
     let result = if kind == ReviewKind::Brief {
-        compose_brief(app, id, &w, model, &mut looked)
-            .and_then(|note| write_brief(app, id, &w, &note, &title, model, origin.clone(), queued).map(|(f, how)| (note, f, how)))
+        compose_brief(app, id, &w, model, &mut looked).and_then(|(note, knew)| {
+            let done = match note {
+                Some(note) => {
+                    write_brief(app, id, &w, &note, &title, model, origin.clone(), queued).map(|(f, how)| (note, Some(f), how))?
+                }
+                None => ("Nothing has changed since the last brief and nothing is due soon, so none was written.".into(), None, None),
+            };
+            if let Some(s) = knew {
+                keep_brief(s);
+            }
+            Ok(done)
+        })
     } else {
         compose(app, id, kind, &w, model, &mut looked).and_then(|block| {
             let origin = origin.clone();
             if queued {
-                hold(app, &w, &block, &title, model, origin).map(|f| (block, f, None))
+                hold(app, &w, &block, &title, model, origin).map(|f| (block, Some(f), None))
             } else {
-                put(app, id, &w, &block, &title, model, origin).map(|(f, how)| (block, f, how))
+                put(app, id, &w, &block, &title, model, origin).map(|(f, how)| (block, Some(f), how))
             }
         })
     };
@@ -484,7 +565,7 @@ fn run(app: &AppHandle, id: &str, kind: ReviewKind, w: Window, model: &str, retr
     let rv = app.state::<Reviews>();
     match &result {
         Ok((block, file, how)) => {
-            let note = file.trim_end_matches(".md");
+            let note = file.as_deref().unwrap_or("").trim_end_matches(".md");
             let what = match how {
                 Some(Upsert::Created) => "started",
                 Some(Upsert::Replaced) => "replaced its block in",
@@ -494,7 +575,9 @@ fn run(app: &AppHandle, id: &str, kind: ReviewKind, w: Window, model: &str, retr
             transcript.push(Item {
                 id: "a".into(),
                 role: "assistant".into(),
-                text: if how.is_none() {
+                text: if file.is_none() {
+                    block.clone()
+                } else if how.is_none() {
                     format!("{block}\n\n---\n\nBrainstead held this in Changes for you to accept, for [[{note}]].")
                 } else {
                     format!("{block}\n\n---\n\nBrainstead {what} [[{note}]].")
@@ -503,7 +586,8 @@ fn run(app: &AppHandle, id: &str, kind: ReviewKind, w: Window, model: &str, retr
             });
             rv.update_run(id, |r| {
                 r.status = "done".into();
-                r.file = Some(file.clone());
+                r.file = file.clone();
+                r.nothing = file.is_none();
                 r.replaced = matches!(how, Some(Upsert::Replaced));
             });
         }
@@ -545,7 +629,10 @@ fn run(app: &AppHandle, id: &str, kind: ReviewKind, w: Window, model: &str, retr
         // Stopped by the user: no failure notice, no retry.
         return true;
     }
-    notify(app, kind, &w, &result.map(|(_, f, _)| f), retrying);
+    // A brief with nothing to say isn't news.
+    if let Some(result) = result.map(|(_, f, _)| f).transpose() {
+        notify(app, kind, &w, &result, retrying);
+    }
     ok
 }
 
@@ -591,7 +678,11 @@ fn compose(app: &AppHandle, id: &str, kind: ReviewKind, w: &Window, model: &str,
     if let Some(e) = out.error {
         return Err(e);
     }
-    reviews::extract_block(&out.text, &w.heading)
+    let block = reviews::extract_block(&out.text, &w.heading)?;
+    let away = app.state::<AppState>().settings.lock().unwrap().summaries.away(t.date()).is_some();
+    // Only the week just ended or this one: an older week run again is as it was.
+    let recent = w.end >= (t.date() - chrono::Duration::days(7)).to_string();
+    Ok(if kind == ReviewKind::Weekly && away && recent { reviews::while_away(&block) } else { block })
 }
 
 /// Writes the block into the month's note through Changes (which adds the `log.md` line and runs
@@ -634,18 +725,47 @@ fn put(
     Ok((file, Some(how)))
 }
 
-/// The daily brief's note for the window's day (D-20261118-14): what the code gathered, with the
-/// Themes the model wrote from what came in since the day before (no call when nothing did).
-fn compose_brief(app: &AppHandle, id: &str, w: &Window, model: &str, looked: &mut Vec<String>) -> Result<String, String> {
+/// The daily brief's note for the window's day (D-20261118-14): what changed since the brief before
+/// it, with the Themes the model wrote from what came in since then (no call when nothing did).
+/// None for a scheduled one with nothing to say. With it, what to keep for the next brief once this
+/// one is written: nothing for a day gone by, which is made from the initiatives as they are now.
+fn compose_brief(
+    app: &AppHandle,
+    id: &str,
+    w: &Window,
+    model: &str,
+    looked: &mut Vec<String>,
+) -> Result<(Option<String>, Option<Snapshot>), String> {
+    use brainstead_core::brief;
     let svc = app.state::<VaultService>();
     let root = svc.root().ok_or("No vault is open.")?;
     let day = w.label().to_string();
     let d = chrono::NaiveDate::parse_from_str(&day, "%Y-%m-%d").map_err(|e| e.to_string())?;
-    // Since the start of the day before.
-    let since = (d - chrono::Duration::days(1)).and_hms_opt(0, 0, 0).unwrap_or_default();
-    let since_ms = since.and_local_timezone(Local).earliest().map_or(0, |t| t.timestamp_millis());
+    let at_ms = epoch_ms(now());
+    let is_today = d == now().date();
+    let trigger = app.state::<Reviews>().state.lock().unwrap().runs.iter().find(|r| r.id == id).map(|r| r.trigger.clone());
+    let on_schedule = matches!(trigger.as_deref(), Some("schedule" | "retry"));
+    let summaries = app.state::<AppState>().settings.lock().unwrap().summaries.clone();
+    if !briefs_file().exists() {
+        seed_briefs(app);
+    }
+    let kept = briefs();
+
+    // Away: only what can't wait, unless they ask for a brief themselves.
+    if let Some(until) = summaries.away(d).filter(|_| on_schedule) {
+        let inputs = brief::gather(&root, &day, i64::MAX, |_| false);
+        let note = brief::while_away(&inputs, &kept, &until.to_string());
+        let knew = note.is_some().then(|| brief::snapshot(&inputs, at_ms, true, false));
+        return Ok((note, knew));
+    }
+
+    let base = brief::base(&kept, &day);
+    let catch_up = base.is_some_and(|b| summaries.away_until.as_deref().is_some_and(|u| b.day.as_str() < u && u <= day.as_str()));
+    let layout = brief::Layout { full: catch_up || brief::lists_all(&kept, &day), catch_up };
+    // Since the last brief; with none to go by, since the start of the day before.
+    let since_ms = base.map_or_else(|| epoch_ms((d - chrono::Duration::days(1)).and_hms_opt(0, 0, 0).unwrap_or_default()), |b| b.at_ms);
     let clarified = crate::gtd::clarified();
-    let mut inputs = brainstead_core::brief::gather(&root, &day, since_ms, |_| false);
+    let mut inputs = brief::gather(&root, &day, since_ms, |_| false);
     // Read and taken out of the Inbox, and nothing cites it: nothing came of it.
     let paths: Vec<String> = inputs.arrived.iter().map(|a| a.rel.clone()).collect();
     let cited = svc.with_index(|ix, _| ix.ingested(&paths).map_err(|e| e.to_string())).unwrap_or_else(|_| vec![true; paths.len()]);
@@ -656,9 +776,9 @@ fn compose_brief(app: &AppHandle, id: &str, w: &Window, model: &str, looked: &mu
         "Gathered {} initiative(s) and {} source(s) that came in since {}.",
         inputs.initiatives.len(),
         inputs.arrived.len(),
-        since.format("%Y-%m-%d")
+        base.map_or_else(|| (d - chrono::Duration::days(1)).to_string(), |b| format!("the brief of {}", b.day))
     ));
-    let themes = match brainstead_core::brief::prompt(&inputs) {
+    let themes = match brief::prompt(&inputs) {
         None => None,
         Some(prompt) => {
             let system = brainstead_core::ask::system_prompt(&ask::today(), false);
@@ -667,10 +787,13 @@ fn compose_brief(app: &AppHandle, id: &str, w: &Window, model: &str, looked: &mu
             if let Some(e) = out.error {
                 return Err(e);
             }
-            Some(brainstead_core::brief::themes_of(&out.text))
+            Some(brief::themes_of(&out.text))
         }
     };
-    Ok(brainstead_core::brief::render(&inputs, themes.as_deref()))
+    let b = brief::render(&inputs, themes.as_deref(), base, layout);
+    let write = b.says_something || catch_up || !on_schedule;
+    let full = write && (layout.full || base.is_none());
+    Ok((write.then_some(b.text), is_today.then(|| brief::snapshot(&inputs, at_ms, false, full))))
 }
 
 /// The brief's note made, or held for the user (Hold the summaries for me): the whole note, a run
