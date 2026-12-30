@@ -75,11 +75,55 @@ impl<R: Runtime> Native<R> {
             .map(|_| ())
     }
 
+    /// Prints a page to a PDF, in a file of the app's own. Answers where; the caller deletes it.
+    pub fn pdf(&self, html: &str, title: &str, landscape: bool) -> Result<String, String> {
+        let args = serde_json::json!({ "html": html, "title": title, "landscape": landscape });
+        self.run::<Text>("pdf", args)?
+            .value
+            .ok_or_else(|| "The PDF couldn't be made.".into())
+    }
+
+    /// Offers the file at `path` to other apps.
+    pub fn share(&self, path: &str, mime: &str) -> Result<(), String> {
+        self.run::<serde_json::Value>("share", serde_json::json!({ "path": path, "mime": mime }))
+            .map(|_| ())
+    }
+
+    /// Copies the file at `path` into Downloads.
+    pub fn save(&self, path: &str, mime: &str) -> Result<(), String> {
+        self.run::<serde_json::Value>("save", serde_json::json!({ "path": path, "mime": mime }))
+            .map(|_| ())
+    }
+
+    /// Whether the app's lock is on (None: never set), and what it asks for.
+    pub fn lock(&self) -> Result<Lock, String> {
+        self.run("lockGet", serde_json::json!({}))
+    }
+
+    /// `ask`: only once the user has passed it.
+    pub fn set_lock(&self, on: bool, ask: bool) -> Result<Lock, String> {
+        self.run("lockSet", serde_json::json!({ "on": on, "ask": ask }))
+    }
+
+    /// The small tap felt when something's done.
+    pub fn tap(&self) -> Result<(), String> {
+        self.run::<serde_json::Value>("tap", serde_json::json!({}))
+            .map(|_| ())
+    }
+
     /// The folder's files can be read only while the device is unlocked, and aren't backed up.
     pub fn protect(&self, path: &str) -> Result<(), String> {
         self.run::<serde_json::Value>("protect", serde_json::json!({ "path": path }))
             .map(|_| ())
     }
+}
+
+/// The app's lock.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Lock {
+    pub on: Option<bool>,
+    /// "Face ID", "passcode", "fingerprint or PIN"; None when the device has none of them.
+    pub by: Option<String>,
 }
 
 #[cfg(desktop)]
@@ -111,6 +155,24 @@ impl<R: Runtime> Native<R> {
                 Ok(())
             }
         }
+    }
+    pub fn pdf(&self, _html: &str, _title: &str, _landscape: bool) -> Result<String, String> {
+        Err("Only on a phone or tablet.".into())
+    }
+    pub fn share(&self, _path: &str, _mime: &str) -> Result<(), String> {
+        Err("Only on a phone or tablet.".into())
+    }
+    pub fn save(&self, _path: &str, _mime: &str) -> Result<(), String> {
+        Err("Only on a phone or tablet.".into())
+    }
+    pub fn lock(&self) -> Result<Lock, String> {
+        Ok(Lock::default())
+    }
+    pub fn set_lock(&self, _on: bool, _ask: bool) -> Result<Lock, String> {
+        Ok(Lock::default())
+    }
+    pub fn tap(&self) -> Result<(), String> {
+        Ok(())
     }
     pub fn protect(&self, _path: &str) -> Result<(), String> {
         Ok(())

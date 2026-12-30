@@ -10,6 +10,7 @@ import { DOC_ACCENTS, DOC_STYLES } from "../../src/docLook";
 import { Icon } from "../../src/icons";
 import { LookPicker } from "../../src/LookPicker";
 import { toast } from "../../src/Toast";
+import { canSave, canShare as sharable, notePdf, saveFile, shareFile } from "./files";
 import { said } from "./lab";
 import { Sheet } from "./Sheet";
 
@@ -34,18 +35,7 @@ function last(): Choice {
 const fileName = (title: string, ending: string) => `${title.replace(/[\\/:*?"<>|]/g, "").trim() || "Note"}.${ending}`;
 
 async function makePdf(path: string, title: string, c: Choice, signal: AbortSignal): Promise<File> {
-  const ask = new URLSearchParams({ path, style: c.style, accent: c.accent, ...(c.landscape ? { landscape: "1" } : {}) });
-  const r = await fetch(`/pdf?${ask}`, { headers: { "X-Brainstead-Mobile": "1" }, signal });
-  if (!r.ok) throw new Error(await r.text());
-  return new File([await r.blob()], fileName(title, "pdf"), { type: "application/pdf" });
-}
-
-function save(file: File) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(file);
-  a.download = file.name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+  return new File([await notePdf(path, title, c, signal)], fileName(title, "pdf"), { type: "application/pdf" });
 }
 
 /** The most pages drawn; the PDF has them all. */
@@ -59,8 +49,9 @@ function Preview({ file, landscape, making }: { file: File | null; landscape: bo
     if (!file) return;
     let live = true;
     const draw = async () => {
-      const pdfjs = await import("pdfjs-dist");
-      pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
+      // The build for older web views: a phone's can be a year behind.
+      const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+      pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).toString();
       const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
       try {
         const pdf = await task.promise;
@@ -134,22 +125,22 @@ export function ShareSheet({ path, title, content, onClose }: { path: string; ti
   const why = isPdf && failed?.of === of ? failed.why : null;
   const file = isPdf ? (pdf?.of === of ? pdf.file : null) : new File([content], fileName(title, "md"), { type: "text/markdown" });
   // Some browsers share markdown only as plain text.
-  const shared =
-    file && !isPdf && !navigator.canShare?.({ files: [file] }) ? new File([content], fileName(title, "txt"), { type: "text/plain" }) : file;
-  const canShare = !!shared && !!navigator.canShare?.({ files: [shared] });
+  const shared = file && !isPdf && !sharable(file) ? new File([content], fileName(title, "txt"), { type: "text/plain" }) : file;
+  const canShare = !!shared && sharable(shared);
   const share = () => {
     if (!shared) return;
-    navigator
-      .share({ files: [shared], title })
-      .then(onClose)
-      // Closing the share sheet isn't a failure.
-      .catch((e: Error) => e.name !== "AbortError" && toast(said(e), undefined, "bad"));
+    shareFile(shared, title)
+      .then((done) => done && onClose())
+      .catch((e) => toast(said(e), undefined, "bad"));
   };
   const keep = () => {
     if (!file) return;
-    save(file);
-    toast(`Saved ${file.name}`, undefined, "ok");
-    onClose();
+    saveFile(file)
+      .then(() => {
+        toast(`Saved ${file.name}`, undefined, "ok");
+        onClose();
+      })
+      .catch((e) => toast(said(e), undefined, "bad"));
   };
   return (
     <Sheet label="Share" onClose={onClose}>
@@ -203,15 +194,17 @@ export function ShareSheet({ path, title, content, onClose }: { path: string; ti
             Share
           </button>
         )}
-        <button
-          type="button"
-          className={canShare || !file ? "m-link m-center" : "m-primary"}
-          disabled={!file}
-          title="Save the file on this device"
-          onClick={keep}
-        >
-          Save to this device
-        </button>
+        {canSave() && (
+          <button
+            type="button"
+            className={canShare || !file ? "m-link m-center" : "m-primary"}
+            disabled={!file}
+            title="Save the file on this device"
+            onClick={keep}
+          >
+            Save to this device
+          </button>
+        )}
       </div>
     </Sheet>
   );

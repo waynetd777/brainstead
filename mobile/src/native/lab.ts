@@ -12,7 +12,11 @@ import { linked, type AppStatus } from "./linked";
 
 export * from "../labStatus";
 
-const EVERY_MS = 60_000;
+/** Whether there's anything new, which costs little to ask. */
+const LOOK_MS = 15_000;
+/** Everything compared, one in this many looks: it finds an edit the look can't see, and a computer that
+ *  has moved. */
+const WHOLE = 4;
 /** After a change, for the next one to go with it. */
 const SOON_MS = 1500;
 
@@ -34,9 +38,9 @@ async function read(): Promise<LabStatus | null> {
 }
 
 let mine = false;
-async function run(ask: boolean) {
+async function run(ask: boolean, quick = false) {
   try {
-    const n = await invoke<number>("sync_now", { ask });
+    const n = await invoke<number>("sync_now", { ask, quick });
     if (n) {
       // What it brought isn't a change to send.
       mine = true;
@@ -49,23 +53,33 @@ async function run(ask: boolean) {
 }
 
 /** Without being asked: being away from the computer isn't a failure. */
-const quietly = () => {
-  if (linked.get().state === "paired" && document.visibilityState === "visible") void run(false).catch(() => {});
+const quietly = (quick = false) => {
+  if (linked.get().state === "paired") void run(false, quick).catch(() => {});
 };
+const showing = () => document.visibilityState === "visible";
 
 /** Reads the status now and after every change, and keeps the notes the same as the computer's. */
 export function followLab(): () => void {
-  void read().then(quietly);
+  void read().then(() => quietly());
   let soon = 0;
-  const every = window.setInterval(quietly, EVERY_MS);
-  const seen = () => quietly();
+  let looks = 0;
+  const every = window.setInterval(() => showing() && quietly(++looks % WHOLE !== 0), LOOK_MS);
+  const seen = () => {
+    if (showing()) return quietly();
+    // Leaving: words being typed are saved, as when you leave their box, and what's waiting is sent
+    // while the device still lets the app run.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    window.clearTimeout(soon);
+    quietly(true);
+  };
   document.addEventListener("visibilitychange", seen);
   const deaf = hear((m) => {
     if (m.type !== "changed") return;
     void read();
     if (mine) return;
     window.clearTimeout(soon);
-    soon = window.setTimeout(quietly, SOON_MS);
+    if (showing()) soon = window.setTimeout(quietly, SOON_MS);
+    else quietly(true);
   });
   return () => {
     deaf();

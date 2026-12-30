@@ -399,3 +399,18 @@ fn switching_sources_off_takes_them_away() {
     assert!(d.phone.lock().unwrap().file("sources/Report.md").is_none());
     assert_eq!(text(&s.root().join("sources/Report.md")), "Long", "only the phone's");
 }
+
+#[test]
+fn a_look_says_when_there_is_something_new() {
+    let s = Setup::new();
+    let mut link = s.link();
+    link.list().unwrap();
+    let seen = link.listed.clone();
+    assert!(seen.is_some());
+    assert_eq!(link.mark().unwrap(), seen);
+    // Nothing the phone isn't sent counts.
+    fs::write(s.root().join("sources/Report.md"), "Longer still").unwrap();
+    assert_eq!(link.mark().unwrap(), seen);
+    fs::write(s.root().join("People/Maya.md"), "Hello there").unwrap();
+    assert_ne!(link.mark().unwrap(), seen);
+}

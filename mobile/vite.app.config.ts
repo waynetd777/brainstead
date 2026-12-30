@@ -22,6 +22,8 @@ export default defineConfig({
       { find: /^@tauri-apps\/api\/core$/, replacement: here("./src/native/core.ts") },
       { find: /^\.\/lab$/, replacement: here("./src/native/lab.ts") },
       { find: /^\.\/frame$/, replacement: here("./src/native/frame.ts") },
+      { find: /^\.\/files$/, replacement: here("./src/native/files.ts") },
+      { find: /^\.\/lock$/, replacement: here("./src/native/lock.ts") },
       { find: /^\.\/link$/, replacement: here("./src/native/link.ts") },
       // What a phone has no use for: windows, file dialogs, folders.
       {
@@ -30,5 +32,10 @@ export default defineConfig({
       },
     ],
   },
-  build: { target: "safari16", outDir: here("./dist"), emptyOutDir: true, rollupOptions: { input: [here("./app.html")] } },
+  build: {
+    target: "safari16",
+    outDir: here("./dist"),
+    emptyOutDir: true,
+    rollupOptions: { input: [here("./app.html"), here("./print.html")] },
+  },
 });

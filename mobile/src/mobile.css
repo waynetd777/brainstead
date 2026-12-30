@@ -1528,3 +1528,22 @@ label.m-field {
   margin: -8px 0 16px;
   padding: 0;
 }
+
+/* A diagram full screen, and an image full size (src/styles.css): clear of the status bar, the notch and
+   the home bar, whichever way up, with buttons a finger can hit. */
+.scrim.mfull {
+  padding: calc(var(--m-top) + 12px) calc(env(safe-area-inset-right, 0px) + 12px) calc(var(--m-bottom) + 12px)
+    calc(env(safe-area-inset-left, 0px) + 12px);
+}
+
+.imgfull .mzoom .ibtn,
+.mermaid.full .mzoom .ibtn {
+  width: 44px;
+  height: 44px;
+}
+
+.imgfull .mzoom .ibtn svg,
+.mermaid.full .mzoom .ibtn svg {
+  width: 20px;
+  height: 20px;
+}

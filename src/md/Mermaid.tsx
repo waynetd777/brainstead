@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Mermaid diagrams, loaded only when a document has one. Strict security level, renders one at a
-// time and cached by source, pan by dragging, zoom with ⌘-scroll or the buttons, double-click to
+// time and cached by source, pan by dragging, zoom with ⌘-scroll, a pinch or the buttons, double-click to
 // fit (the previous app's MermaidDiagram.tsx). Full screen shows it over the whole window; Escape
 // or its button closes it. On Windows it starts below the window's own title bar (styles.css,
 // .scrim.mfull), whose buttons would otherwise sit on the diagram's, and a press on those buttons
@@ -12,6 +12,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../icons";
+import { usePinch, zoomed } from "../pinch";
 import { keepOpen, useDismiss } from "../ui";
 
 type MermaidApi = typeof import("mermaid").default;
@@ -48,6 +49,8 @@ async function render(src: string): Promise<string> {
   return job;
 }
 
+const bounded = (k: number) => Math.max(0.2, Math.min(5, k));
+
 export function Mermaid({ src, full, onClose }: { src: string; full?: boolean; onClose?: () => void }) {
   const [svg, setSvg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -57,6 +60,7 @@ export function Mermaid({ src, full, onClose }: { src: string; full?: boolean; o
   const box = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
+  const grab = usePinch(() => box.current?.getBoundingClientRect() ?? null, bounded, setView);
 
   useEffect(() => {
     let live = true;
@@ -89,14 +93,23 @@ export function Mermaid({ src, full, onClose }: { src: string; full?: boolean; o
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(fit, [svg]);
+  const refit = useRef(fit);
+  useEffect(() => {
+    refit.current = fit;
+  });
+  // A phone turned on its side, or the window resized.
+  useEffect(() => {
+    if (!full) return;
+    const again = () => refit.current();
+    window.addEventListener("resize", again);
+    return () => window.removeEventListener("resize", again);
+  }, [full]);
 
   const zoom = (f: number, cx?: number, cy?: number) =>
     setView((v) => {
-      const k = Math.max(0.2, Math.min(5, v.k * f));
+      const k = bounded(v.k * f);
       const b = box.current!;
-      const px = cx ?? b.clientWidth / 2,
-        py = cy ?? b.clientHeight / 2;
-      return { k, x: px - ((px - v.x) * k) / v.k, y: py - ((py - v.y) * k) / v.k };
+      return zoomed(v, k, { x: cx ?? b.clientWidth / 2, y: cy ?? b.clientHeight / 2 });
     });
 
   if (err)
@@ -122,16 +135,7 @@ export function Mermaid({ src, full, onClose }: { src: string; full?: boolean; o
         }}
         onPointerDown={(e) => {
           if ((e.target as HTMLElement).closest("button")) return;
-          const sx = e.clientX,
-            sy = e.clientY,
-            v0 = view;
-          const move = (m: PointerEvent) => setView({ ...v0, x: v0.x + m.clientX - sx, y: v0.y + m.clientY - sy });
-          const up = () => {
-            window.removeEventListener("pointermove", move);
-            window.removeEventListener("pointerup", up);
-          };
-          window.addEventListener("pointermove", move);
-          window.addEventListener("pointerup", up);
+          grab(e);
         }}
         onDoubleClick={fit}
       >

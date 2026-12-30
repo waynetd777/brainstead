@@ -28,11 +28,27 @@ function Page() {
   const title = doc?.meta.summary.title;
   useEffect(() => {
     if (!title) return;
+    document.title = title;
     pdfFooter(title);
-    const redrawn = new MutationObserver(() => void loadImagesForPrint());
+    let still = 0;
+    // Drawn, its lists and diagrams too, once nothing has changed for a moment (native/files.ts waits).
+    const settle = () => {
+      clearTimeout(still);
+      still = window.setTimeout(() => {
+        void Promise.all([loadImagesForPrint(), document.fonts.ready]).then(() => (document.documentElement.dataset.ready = ""));
+      }, 400);
+    };
+    const redrawn = new MutationObserver(() => {
+      void loadImagesForPrint();
+      settle();
+    });
     redrawn.observe(document.body, { childList: true, subtree: true });
     void loadImagesForPrint();
-    return () => redrawn.disconnect();
+    settle();
+    return () => {
+      redrawn.disconnect();
+      clearTimeout(still);
+    };
   }, [title]);
   if (!doc) return null;
   return (

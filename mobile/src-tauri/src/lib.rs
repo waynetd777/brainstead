@@ -36,6 +36,8 @@ struct Mobile {
     hashes: Hashes,
     kept: Mutex<Option<Kept>>,
     syncing: Mutex<()>,
+    /// The computer's files as of the last sync (`files::mark`).
+    seen: Mutex<Option<String>>,
     /// The computer couldn't be reached last time.
     away: AtomicBool,
 }
@@ -166,6 +168,7 @@ async fn sync_pair(app: AppHandle, host: String, port: u16, code: String) -> Res
             }),
         )?;
         m.away.store(false, Ordering::SeqCst);
+        lock_by_default(&app);
         Ok(computer)
     })
     .await?
@@ -193,9 +196,11 @@ fn reach(app: &AppHandle, k: &Kept, ask: bool) -> Result<(Link, String), LinkErr
     Err(last)
 }
 
-/// Syncs with the paired computer. `ask`: the user asked for it. Answers how many files changed.
+/// Syncs with the paired computer. `ask`: the user asked for it. `quick`: only if there's something to
+/// send, or the computer says there's something new, and only where it last was. Answers how many files
+/// changed.
 #[tauri::command]
-async fn sync_now(app: AppHandle, ask: bool) -> Result<usize, Value> {
+async fn sync_now(app: AppHandle, ask: bool, quick: Option<bool>) -> Result<usize, Value> {
     off(move || {
         let m = app.state::<Mobile>();
         // One at a time: an automatic one gives way to one under way.
@@ -211,13 +216,27 @@ async fn sync_now(app: AppHandle, ask: bool) -> Result<usize, Value> {
             return Err(LinkError::NotPaired);
         };
         let failed = |e: String| LinkError::Failed(e);
+        if quick == Some(true) {
+            let Ok(mark) = Link::new(&k.url, &k.pairing).and_then(|mut l| l.mark()) else {
+                // The next whole one looks for it, and says so.
+                return Ok(0);
+            };
+            let waiting = held(&m.phone)
+                .as_ref()
+                .is_some_and(|p| !p.queue().is_empty());
+            // An older computer gives no mark: it's left to the whole sync each minute.
+            if !waiting && (mark.is_none() || mark == *held(&m.seen)) {
+                m.away.store(false, Ordering::SeqCst);
+                return Ok(0);
+            }
+        }
         let out = reach(&app, &k, ask).and_then(|(mut link, url)| {
             if url != k.url {
                 k.url = url;
                 m.keep(&app, Some(k.clone())).map_err(failed)?;
             }
             let mut told = 0;
-            client::sync(
+            let n = client::sync(
                 &PhoneSlot(&m.phone),
                 &m.hashes,
                 &mut link,
@@ -229,7 +248,9 @@ async fn sync_now(app: AppHandle, ask: bool) -> Result<usize, Value> {
                         let _ = app.emit("sync-progress", p);
                     }
                 },
-            )
+            )?;
+            *held(&m.seen) = link.listed.take();
+            Ok(n)
         });
         m.away
             .store(matches!(out, Err(LinkError::Away(_))), Ordering::SeqCst);
@@ -268,6 +289,7 @@ async fn sync_unpair(app: AppHandle) -> Res<()> {
         let m = app.state::<Mobile>();
         let _one = held(&m.syncing);
         m.keep(&app, None)?;
+        *held(&m.seen) = None;
         let mut p = held(&m.phone);
         // Its database is closed before the files go.
         *p = None;
@@ -280,10 +302,102 @@ async fn sync_unpair(app: AppHandle) -> Res<()> {
     .await?
 }
 
+/// A note's page as a PDF, by the device's own printing.
+#[tauri::command]
+async fn file_pdf(
+    app: AppHandle,
+    html: String,
+    title: String,
+    landscape: bool,
+) -> Res<tauri::ipc::Response> {
+    off(move || {
+        let path = native(&app).pdf(&html, &title, landscape)?;
+        let bytes = std::fs::read(&path).map_err(|e| format!("The PDF couldn't be read: {e}"));
+        let _ = std::fs::remove_file(&path);
+        bytes.map(tauri::ipc::Response::new)
+    })
+    .await?
+}
+
+/// `data`, in base64, in a file called `name` that other apps can be lent. The last one goes: by now
+/// whoever it was for has it.
+fn lent(app: &AppHandle, name: &str, data: &str) -> Res<String> {
+    let name = std::path::Path::new(name)
+        .file_name()
+        .ok_or("The file needs a name.")?;
+    let dir = app
+        .path()
+        .app_cache_dir()
+        .map_err(|e| e.to_string())?
+        .join("shared");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join(name);
+    let bytes = brainstead_sync::crypto::unb64(data)?;
+    std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+async fn file_share(app: AppHandle, name: String, mime: String, data: String) -> Res<()> {
+    off(move || native(&app).share(&lent(&app, &name, &data)?, &mime)).await?
+}
+
+#[tauri::command]
+async fn file_save(app: AppHandle, name: String, mime: String, data: String) -> Res<()> {
+    off(move || {
+        let path = lent(&app, &name, &data)?;
+        let out = native(&app).save(&path, &mime);
+        let _ = std::fs::remove_file(&path);
+        out
+    })
+    .await?
+}
+
+#[tauri::command]
+async fn lock_get(app: AppHandle) -> Res<Value> {
+    off(move || {
+        native(&app)
+            .lock()
+            .map(|l| json!({ "on": l.on.unwrap_or(false), "by": l.by }))
+    })
+    .await?
+}
+
+#[tauri::command]
+async fn lock_set(app: AppHandle, on: bool) -> Res<Value> {
+    off(move || {
+        native(&app)
+            .set_lock(on, true)
+            .map(|l| json!({ "on": l.on.unwrap_or(false), "by": l.by }))
+    })
+    .await?
+}
+
+#[tauri::command]
+async fn lock_tap(app: AppHandle) -> Res<()> {
+    off(move || native(&app).tap()).await?
+}
+
+/// Locks the app when there are notes to protect, unless the user has said otherwise.
+fn lock_by_default(app: &AppHandle) {
+    let n = native(app);
+    if n.lock().is_ok_and(|l| l.on.is_none() && l.by.is_some()) {
+        let _ = n.set_lock(true, false);
+    }
+}
+
 fn prepare(app: &AppHandle, dir: &std::path::Path) -> Res<()> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     native(app).protect(&dir.to_string_lossy())
 }
+
+/// Where the pages come from: only they may read an image's bytes, to put it in a PDF.
+const PAGE: &str = if cfg!(target_os = "android") {
+    "http://tauri.localhost"
+} else {
+    "tauri://localhost"
+};
 
 fn kind(path: &str) -> &'static str {
     match path
@@ -326,6 +440,7 @@ pub fn run() {
                     // An SVG may hold scripts: none run.
                     Some(b) => r
                         .header("Content-Type", kind(&rel))
+                        .header("Access-Control-Allow-Origin", PAGE)
                         .header("Content-Security-Policy", "script-src 'none'")
                         .body(b),
                     None => r.status(404).body(Vec::new()),
@@ -348,6 +463,7 @@ pub fn run() {
                 hashes: Hashes::default(),
                 kept: Mutex::new(kept),
                 syncing: Mutex::default(),
+                seen: Mutex::new(None),
                 away: AtomicBool::new(false),
             });
             Ok(())
@@ -359,7 +475,13 @@ pub fn run() {
             sync_find,
             sync_pair,
             sync_now,
-            sync_unpair
+            sync_unpair,
+            file_pdf,
+            file_share,
+            file_save,
+            lock_get,
+            lock_set,
+            lock_tap
         ])
         .run(tauri::generate_context!())
         .expect("Brainstead couldn't start");

@@ -9,20 +9,30 @@
 package com.wayned.brainstead.plugin
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.print.PdfPrint
+import android.print.PrintAttributes
+import android.provider.MediaStore
 import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.view.HapticFeedbackConstants
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import app.tauri.annotation.Command
@@ -34,11 +44,14 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import java.io.File
 import java.security.KeyStore
+import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import org.json.JSONObject
 
 @InvokeArg
 class DiscoverArgs {
@@ -48,6 +61,25 @@ class DiscoverArgs {
 @InvokeArg
 class SecretArgs {
   var value: String? = null
+}
+
+@InvokeArg
+class PdfArgs {
+  lateinit var html: String
+  lateinit var title: String
+  var landscape: Boolean = false
+}
+
+@InvokeArg
+class FileArgs {
+  lateinit var path: String
+  lateinit var mime: String
+}
+
+@InvokeArg
+class LockArgs {
+  var on: Boolean = false
+  var ask: Boolean = true
 }
 
 @TauriPlugin(
@@ -70,8 +102,19 @@ class BrainsteadNativePlugin(private val activity: Activity) : Plugin(activity) 
   }
 
   private val insets = Insets()
+  private val lock = Lock(activity)
+  private var web: WebView? = null
+
+  /** Held until its PDF is written. */
+  private var printing: WebView? = null
+
+  override fun onPause() = lock.leaving()
+
+  override fun onResume() = lock.back()
 
   override fun load(webView: WebView) {
+    web = webView
+    activity.runOnUiThread { lock.start(webView) }
     webView.addJavascriptInterface(insets, "BrainsteadInsets")
     ViewCompat.setOnApplyWindowInsetsListener(webView) { _, wi ->
       val bars = wi.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -88,6 +131,10 @@ class BrainsteadNativePlugin(private val activity: Activity) : Plugin(activity) 
     val back =
       object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
+          if (lock.locked) {
+            activity.moveTaskToBack(true)
+            return
+          }
           webView.evaluateJavascript("!!(window.brainsteadBack && window.brainsteadBack())") {
             if (it != "true") activity.moveTaskToBack(true)
           }
@@ -253,6 +300,140 @@ class BrainsteadNativePlugin(private val activity: Activity) : Plugin(activity) 
     } catch (e: Exception) {
       invoke.reject("The pairing couldn't be saved: ${e.message}")
     }
+  }
+
+  /** By Android's own printing: Chromium breaks the pages and draws the footer from the page's print styles. */
+  @Command
+  fun pdf(invoke: Invoke) {
+    val args = invoke.parseArgs(PdfArgs::class.java)
+    activity.runOnUiThread {
+      val view = WebView(activity)
+      printing = view
+      // It's drawn already: nothing in a note runs, and nothing is fetched.
+      view.settings.javaScriptEnabled = false
+      view.settings.blockNetworkLoads = true
+      var started = false
+      view.webViewClient =
+        object : WebViewClient() {
+          override fun onPageFinished(v: WebView, url: String?) {
+            if (started) return
+            started = true
+            // A moment for its fonts, which come with it. Not the view's own queue, which waits until
+            // it's on screen, and this one never is.
+            Handler(Looper.getMainLooper()).postDelayed({
+              try {
+                write(v, args, invoke)
+              } catch (e: Exception) {
+                printing = null
+                invoke.reject("The PDF couldn't be made: ${e.message}")
+              }
+            }, 300)
+          }
+
+          override fun onRenderProcessGone(v: WebView, detail: RenderProcessGoneDetail): Boolean {
+            printing = null
+            v.destroy()
+            invoke.reject("The note is too big to print.")
+            return true
+          }
+        }
+      view.loadDataWithBaseURL(null, args.html, "text/html", "utf-8", null)
+    }
+  }
+
+  private fun write(view: WebView, args: PdfArgs, invoke: Invoke) {
+    val a4 = PrintAttributes.MediaSize.ISO_A4
+    val look =
+      PrintAttributes
+        .Builder()
+        .setMediaSize(if (args.landscape) a4.asLandscape() else a4.asPortrait())
+        .setResolution(PrintAttributes.Resolution("pdf", "pdf", 300, 300))
+        // The page's own print styles set them.
+        .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+        .build()
+    val to = File(activity.cacheDir, "${UUID.randomUUID()}.pdf")
+    PdfPrint.write(view.createPrintDocumentAdapter(args.title), look, to) { why ->
+      printing = null
+      view.destroy()
+      if (why == null) {
+        invoke.resolve(JSObject().put("value", to.path))
+      } else {
+        to.delete()
+        invoke.reject("The PDF couldn't be made: $why")
+      }
+    }
+  }
+
+  @Command
+  fun share(invoke: Invoke) {
+    val args = invoke.parseArgs(FileArgs::class.java)
+    val file = File(args.path)
+    val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", file)
+    val send =
+      Intent(Intent.ACTION_SEND)
+        .setType(args.mime)
+        .putExtra(Intent.EXTRA_STREAM, uri)
+        .putExtra(Intent.EXTRA_TITLE, file.name)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    // The chooser reads it too, for its preview.
+    send.clipData = ClipData.newRawUri(file.name, uri)
+    activity.runOnUiThread {
+      activity.startActivity(Intent.createChooser(send, null))
+      invoke.resolve()
+    }
+  }
+
+  /** Into Downloads. */
+  @Command
+  fun save(invoke: Invoke) {
+    val args = invoke.parseArgs(FileArgs::class.java)
+    if (Build.VERSION.SDK_INT < 29) return invoke.reject("Saving needs Android 10. Use Share instead.")
+    val files = activity.contentResolver
+    val about =
+      ContentValues().apply {
+        put(MediaStore.Downloads.DISPLAY_NAME, File(args.path).name)
+        put(MediaStore.Downloads.MIME_TYPE, args.mime)
+        put(MediaStore.Downloads.IS_PENDING, 1)
+      }
+    val uri =
+      files.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, about) ?: return invoke.reject("Downloads can't be written to.")
+    try {
+      files.openOutputStream(uri)!!.use { out -> File(args.path).inputStream().use { it.copyTo(out) } }
+      files.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+      invoke.resolve()
+    } catch (e: Exception) {
+      files.delete(uri, null, null)
+      invoke.reject("The file couldn't be saved: ${e.message}")
+    }
+  }
+
+  private fun answer(invoke: Invoke) = invoke.resolve(JSObject().put("on", lock.on ?: JSONObject.NULL).put("by", lock.by ?: JSONObject.NULL))
+
+  @Command
+  fun lockGet(invoke: Invoke) = answer(invoke)
+
+  @Command
+  fun lockSet(invoke: Invoke) {
+    val args = invoke.parseArgs(LockArgs::class.java)
+    activity.runOnUiThread {
+      val set = {
+        lock.set(args.on)
+        answer(invoke)
+      }
+      if (args.ask) {
+        lock.ask(if (args.on) "Lock Brainstead" else "Stop locking Brainstead") { if (it) set() else answer(invoke) }
+      } else {
+        set()
+      }
+    }
+  }
+
+  @Command
+  fun tap(invoke: Invoke) {
+    activity.runOnUiThread {
+      web?.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.CONTEXT_CLICK)
+    }
+    invoke.resolve()
   }
 
   /** The app's own storage is private and encrypted by Android. */

@@ -2,12 +2,13 @@
 // See LICENSE for the full text.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon } from "../../src/icons";
 import { toast } from "../../src/Toast";
-import { ago } from "../../src/ui";
+import { ago, Switch } from "../../src/ui";
 import { lab, said, syncLine, useLab } from "./lab";
 import { pairAgain, thisKind, unpair, useComputer, useLinked } from "./link";
+import { type Lock, readLock, setLock } from "./lock";
 import { Sheet } from "./Sheet";
 
 /** The sync, from the button at the top of every page. */
@@ -22,6 +23,41 @@ export function SyncButton({ onOpen }: { onOpen: () => void }) {
       <Icon name={tone === "bad" ? "alert" : tone === "ok" ? "refresh" : "export"} size={20} />
       {(s.problems.length || s.queue.length) > 0 && <i>{s.problems.length || s.queue.length}</i>}
     </button>
+  );
+}
+
+/** Ask for Face ID, a fingerprint or the passcode to open the app. */
+function LockRow() {
+  const [lock, setShown] = useState<Lock | null>(null);
+  useEffect(() => {
+    void readLock()
+      .then(setShown)
+      .catch(() => {});
+  }, []);
+  if (!lock) return null;
+  return (
+    <div className="m-paired">
+      <Icon name="shield" size={20} />
+      <div>
+        <b>Lock Brainstead</b>
+        <small>
+          {lock.by
+            ? `Asks for your ${lock.by} when you open it, or come back after a minute away.`
+            : "Set a passcode in this device’s own settings first."}
+        </small>
+      </div>
+      {lock.by && (
+        <Switch
+          label="Lock Brainstead"
+          on={lock.on}
+          onChange={(v) =>
+            void setLock(v)
+              .then(setShown)
+              .catch((e) => toast(said(e), undefined, "bad"))
+          }
+        />
+      )}
+    </div>
   );
 }
 
@@ -85,6 +121,7 @@ export function SyncSheet({ onClose }: { onClose: () => void }) {
           </button>
         )}
       </div>
+      <LockRow />
       {sure && (
         <div className="m-problem">
           <b>Unpair this {kind}?</b>

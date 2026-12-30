@@ -15,6 +15,8 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>To find Brainstead on your computer and keep your notes and tasks the same on both.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>To open Brainstead only for you.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_brainstead._tcp</string>

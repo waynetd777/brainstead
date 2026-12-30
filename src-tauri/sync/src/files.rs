@@ -73,6 +73,18 @@ pub fn goes(rel: &str, sources: bool) -> bool {
     sources || !rel.starts_with("sources/")
 }
 
+/// Stands for the names, times and lengths of what `list` would give, without reading a file: the same
+/// again means there's nothing new. An edit that changes neither time nor length is missed, so it only
+/// saves a list, and one is still made now and then.
+pub fn mark(root: &Path, sources: bool) -> Result<String, String> {
+    let mut h = Sha256::new();
+    h.update(root.to_string_lossy().as_bytes());
+    for (rel, m) in files(root)?.iter().filter(|(rel, _)| goes(rel, sources)) {
+        h.update(format!("\n{rel}\0{}\0{}", mtime_ms(m), m.len()).as_bytes());
+    }
+    Ok(crate::crypto::hex(&h.finalize()[..16]))
+}
+
 /// What there is under `root`. A file that can't be read (one still in the cloud) is left out, and
 /// named in the second list, so that its absence isn't taken for its deletion.
 pub fn list(root: &Path, sources: bool, hashes: &Hashes) -> Result<(List, Vec<String>), String> {

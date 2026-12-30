@@ -20,6 +20,22 @@ class PathArgs: Decodable {
   let path: String
 }
 
+class PdfArgs: Decodable {
+  let html: String
+  let title: String
+  let landscape: Bool
+}
+
+struct LockState: Encodable {
+  let on: Bool?
+  let by: String?
+}
+
+class LockArgs: Decodable {
+  let on: Bool
+  let ask: Bool
+}
+
 struct Found: Encodable {
   let name: String
   let host: String
@@ -92,18 +108,35 @@ class BrainsteadNativePlugin: Plugin {
   private var finders: [ObjectIdentifier: Finder] = [:]
   private weak var web: WKWebView?
   private var settled = false
+  private var printing: [Printer] = []
+  private let lock = Lock()
 
   public override func load(webview: WKWebView) {
     super.load(webview: webview)
     web = webview
     NotificationCenter.default.addObserver(
       self, selector: #selector(settle), name: UIApplication.didBecomeActiveNotification, object: nil)
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(leaving), name: UIApplication.didEnterBackgroundNotification, object: nil)
     // No rubber-banding of the whole page, and no pinch zoom: the lists scroll, the app doesn't.
     DispatchQueue.main.async {
+      self.lock.start(webview)
       webview.scrollView.bounces = false
       webview.scrollView.pinchGestureRecognizer?.isEnabled = false
       self.settle()
     }
+  }
+
+  /// Time to send what's waiting (mobile/src/native/lab.ts): iOS otherwise stops the app at once.
+  @objc private func leaving() {
+    var task = UIBackgroundTaskIdentifier.invalid
+    let end = {
+      if task == .invalid { return }
+      UIApplication.shared.endBackgroundTask(task)
+      task = .invalid
+    }
+    task = UIApplication.shared.beginBackgroundTask(withName: "sync", expirationHandler: end)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 15, execute: end)
   }
 
   /// Tauri's window starts out taking an iPhone to be on its side, and iOS then opens the share sheet
@@ -163,6 +196,52 @@ class BrainsteadNativePlugin: Plugin {
       let st = SecItemAdd(q as CFDictionary, nil)
       guard st == errSecSuccess else { return invoke.reject("The Keychain couldn't be changed (\(st)).") }
     }
+    invoke.resolve()
+  }
+
+  @objc public func pdf(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(PdfArgs.self)
+    DispatchQueue.main.async {
+      let p = Printer(title: args.title, landscape: args.landscape)
+      // Kept until it's done: nothing else holds it.
+      self.printing.append(p)
+      p.print(args.html) { r in
+        self.printing.removeAll { $0 === p }
+        do {
+          let to = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).pdf")
+          try r.get().write(to: to, options: .completeFileProtection)
+          invoke.resolve(["value": to.path])
+        } catch {
+          invoke.reject("The PDF couldn't be made: \(error.localizedDescription)")
+        }
+      }
+    }
+  }
+
+  // The web view's own share does both on an iPhone (mobile/src/native/files.ts).
+  @objc public func share(_ invoke: Invoke) { invoke.reject("Not on an iPhone.") }
+  @objc public func save(_ invoke: Invoke) { invoke.reject("Not on an iPhone.") }
+
+  private func answer(_ invoke: Invoke) { invoke.resolve(LockState(on: lock.on, by: lock.by)) }
+
+  @objc public func lockGet(_ invoke: Invoke) {
+    DispatchQueue.main.async { self.answer(invoke) }
+  }
+
+  @objc public func lockSet(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(LockArgs.self)
+    DispatchQueue.main.async {
+      let set = {
+        self.lock.set(args.on)
+        self.answer(invoke)
+      }
+      if !args.ask { return set() }
+      self.lock.ask(args.on ? "Lock Brainstead" : "Stop locking Brainstead") { $0 ? set() : self.answer(invoke) }
+    }
+  }
+
+  @objc public func tap(_ invoke: Invoke) {
+    DispatchQueue.main.async { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
     invoke.resolve()
   }
 

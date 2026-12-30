@@ -455,7 +455,11 @@ impl Host {
                     })?;
                     self.desktop.changed();
                 }
-                Ok(json!({ "name": self.desktop.name(), "v": VERSION }))
+                let mark = match b["mark"] == true {
+                    true => Some(files::mark(&self.desktop.root()?, self.desktop.sources())?),
+                    false => None,
+                };
+                Ok(json!({ "name": self.desktop.name(), "v": VERSION, "mark": mark }))
             }
             "/act" => {
                 let list: Vec<Action> = serde_json::from_value(b).map_err(|_| OLDER.to_string())?;
@@ -463,9 +467,11 @@ impl Host {
             }
             "/list" => {
                 let root = self.desktop.root()?;
+                // Before the files are read: one changed meanwhile isn't in it.
+                let mark = files::mark(&root, self.desktop.sources())?;
                 let (files, unread) = files::list(&root, self.desktop.sources(), &self.hashes)?;
                 let vault = crypto::hex(&sha2::Sha256::digest(root.to_string_lossy().as_bytes())[..8]);
-                Ok(json!({ "vault": vault, "files": files, "unread": unread }))
+                Ok(json!({ "vault": vault, "files": files, "unread": unread, "mark": mark }))
             }
             _ => {
                 let wants: Vec<Want> = serde_json::from_value(b).map_err(|_| OLDER.to_string())?;

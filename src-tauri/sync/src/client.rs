@@ -135,6 +135,9 @@ pub struct Theirs {
     pub files: List,
     /// There, but not readable now: the phone keeps what it has of them.
     pub unread: Vec<String>,
+    /// Stands for the files as they were (`files::mark`); an older computer sends none.
+    #[serde(default)]
+    pub mark: Option<String>,
 }
 
 /// The paired computer, at the address it was found at.
@@ -143,12 +146,14 @@ pub struct Link {
     id: String,
     key: Vec<u8>,
     ctr: u64,
+    /// The mark of the last list.
+    pub listed: Option<String>,
 }
 
 impl Link {
     pub fn new(url: &str, p: &Pairing) -> Res<Link> {
         let key = crypto::unhex(&p.key).filter(|k| k.len() == 32).ok_or(LinkError::NotPaired)?;
-        Ok(Link { url: url.trim_end_matches('/').into(), id: p.id.clone(), key, ctr: 0 })
+        Ok(Link { url: url.trim_end_matches('/').into(), id: p.id.clone(), key, ctr: 0, listed: None })
     }
 
     fn call<T: DeserializeOwned>(&mut self, path: &str, body: &Value, seconds: u64) -> Res<T> {
@@ -173,6 +178,12 @@ impl Link {
         self.call::<Value>("/hello", &json!({ "done": done }), 6).map(|_| ())
     }
 
+    /// The mark of the computer's files now, cheap to ask for: the same as `listed` when there's nothing
+    /// new. None from an older computer.
+    pub fn mark(&mut self) -> Res<Option<String>> {
+        self.call::<Value>("/hello", &json!({ "mark": true }), 6).map(|v| v["mark"].as_str().map(str::to_string))
+    }
+
     /// Sends actions, in order; an answer for each done, from the first. Fewer than were sent when
     /// one couldn't be done now.
     pub fn act(&mut self, list: &[Action]) -> Res<Vec<Received>> {
@@ -180,7 +191,9 @@ impl Link {
     }
 
     pub fn list(&mut self) -> Res<Theirs> {
-        self.call("/list", &Value::Null, 120)
+        let theirs: Theirs = self.call("/list", &Value::Null, 120)?;
+        self.listed.clone_from(&theirs.mark);
+        Ok(theirs)
     }
 
     /// Brings `want` into `staging`, each whole and checked. What's there already from a sync that was

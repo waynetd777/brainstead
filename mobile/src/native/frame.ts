@@ -18,7 +18,7 @@ const android = () => (window as unknown as { BrainsteadInsets?: Insets }).Brain
 /** Android's Back: closes what's open, else goes up a page, else to Today. False when there's nowhere
  *  to go back to, and Android puts the app away. */
 function back(): boolean {
-  const open = document.querySelector(".m-scrim, [role=menu], [role=listbox], .m-find");
+  const open = document.querySelector(".scrim, .m-scrim, [role=menu], [role=listbox], .m-find");
   if (open) {
     const at = open.contains(document.activeElement) ? document.activeElement! : (open.querySelector("input, button") ?? open);
     at.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));

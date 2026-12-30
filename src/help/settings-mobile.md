@@ -14,6 +14,9 @@ Brainstead on a phone or tablet is a companion to this computer: capture, clear 
 
 If it doesn't find this computer, tap **It isn't here** and type the address shown under the code. Some work and guest networks keep devices apart; syncing then needs another network, such as the phone's own hotspot.
 
+## When it syncs
+While Brainstead is open on the phone or tablet, it sends what you do there within a couple of seconds, and looks for changes made here every 15 seconds. It also syncs when you open it, and sends anything waiting as you leave it. It doesn't sync while it's closed. **Sync now**, in its sync panel, is for when you don't want to wait.
+
 ## What syncs
 - Notes, tasks, projects, the wiki and images. **Include sources** adds `sources/`, which is off to begin with because it's usually the largest part of a vault. Turning it off again removes them from the phone at its next sync.
 - What you do on the phone is done here at the next sync, and listed in [Changes](app:review) under the device's name, where you can revert it.
@@ -23,6 +26,11 @@ If it doesn't find this computer, tap **It isn't here** and type the address sho
 
 ## Is it safe?
 Everything sent is encrypted with a key that only the two devices have, agreed when you type the code. Nothing goes through the internet or a server, and this computer answers only addresses on the local network. On the phone or tablet the notes are in Brainstead's own private storage and are left out of its backups.
+
+Pairing also locks Brainstead there: it asks for Face ID, a fingerprint or the device's passcode when it's opened, or come back to after a minute away. Turn that off with **Lock Brainstead** in its sync panel. A device with no passcode of its own can't be locked this way.
+
+## Share a note
+Open a note on the phone and tap the share button. **PDF** has the same looks as here, portrait or landscape, with narrow margins; **Markdown** is the note's own file, without its pictures. On Android, **Save to this device** puts the file in Downloads; on an iPhone or iPad, use **Share**, then **Save to Files**.
 
 ## Remove a phone or tablet
 **Remove** stops a device from syncing. It can't reach out and delete what's already there: to do that, tap **Unpair** on the device itself, in its sync panel.

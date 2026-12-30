@@ -7,6 +7,7 @@
 // they look (no web renderer draws Office files well), images inline with the text read from them,
 // other text as text.
 
+import { imageView } from "./ImageViewer";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./icons";
@@ -74,7 +75,7 @@ function ImageView({ path, url, alt }: { path: string; url: string; alt: string 
   }, [path, open, readable]);
   return (
     <div className="srcimgview">
-      <img className="srcimg" src={url} alt={alt} />
+      <img className="srcimg zoomable" src={url} alt={alt} title="Show the image full size" onClick={() => imageView.set({ url, alt })} />
       {readable && (
         <details className="srcocr" onToggle={(e) => setOpen(e.currentTarget.open)}>
           <summary title="Show the text Brainstead read from the image, which ingest and search use">Text in the image</summary>

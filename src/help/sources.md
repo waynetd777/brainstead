@@ -57,7 +57,7 @@ Open a source to read it.
 
 - **PDF**: a bar with page n of N, previous and next, and zoom from 50% to 300% (click the percentage to fit the width again). **Find in this file** lists the pages that match; `↩` goes to the next match and `⇧↩` the one before.
 - **Word, PowerPoint and Excel**: the text Brainstead reads from them, which search, ingest and quotes use. To see the file as it looks in its app, press **Quick Look** or `Space` on a Mac, or **Open in its app**.
-- **Image**: shown with **Text in the image** folded under it; click it to see the text Brainstead read, which search and ingest use.
+- **Image**: click it to see it full size. **Text in the image**, folded under it, is the text Brainstead read, which search and ingest use.
 - **Open in its app** opens the file in its usual app. A file Brainstead can't show has both buttons.
 
 When you ingest an image, Claude Code and Codex see the picture as well as its text; Copilot, Antigravity and Ollama's models get the text only. So an image with no text needs Claude Code or Codex. A change from an image is flagged in [Changes](app:review), to check against the picture.
