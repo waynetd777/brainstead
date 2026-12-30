@@ -193,7 +193,7 @@ export function commands(): Command[] {
       group: "Do",
       icon: "calendar",
       label: "Automations settings",
-      keywords: "jobs schedule summaries daily brief daily check weekly review time preparation",
+      keywords: "jobs schedule summaries daily brief daily check weekly review time preparation away until leave holiday",
       run: () => nav.go({ screen: "settings", pane: "jobs" }),
     },
     {

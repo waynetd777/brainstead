@@ -3,9 +3,9 @@ title: Settings › Automations
 kind: screen
 screens: [settings/jobs]
 order: 34
-summary: Automations, the jobs Brainstead runs on a schedule: the weekly review's day and time and its preparation, the scheduled daily and weekly summaries, the daily check, and recent runs.
+summary: Automations, the jobs Brainstead runs on a schedule: the weekly review's day and time and its preparation, the daily brief, the scheduled daily and weekly summaries, Away until, the daily check, and recent runs.
 ---
-The page has two parts. **Your weekly review** is something you do. **Summaries Brainstead writes** are done for you: an assistant writes up each day and each week. The weekly summary shows beside your weekly review's steps.
+The page has two parts. **Your weekly review** is something you do. **Summaries Brainstead writes** are done for you: an assistant writes up each day and each week, and a brief each morning says what changed. The weekly summary shows beside your weekly review's steps.
 
 ## Set when you do the weekly review
 **Weekly review** is when you do the guided [Weekly review](app:weekly): Friday 16:00 by default. The review's start page sets the same day and time under **Scheduled**. It isn't a job: [Today](app:today) reminds you from then until the end of the next day.
@@ -25,7 +25,7 @@ Each job's assistant, model and effort are under **Models by job** in [Settings 
 Only one app should write them, so Brainstead runs them only when **Brainstead runs the daily and weekly summaries** is on. If another app also runs them, each summary is written twice: switch them off there. Until it's on, the summary rows are greyed. Then switch on:
 
 - **Daily summary**: every day at 06:30 by default.
-- **Daily brief**: every day at 07:00 by default, a note of its own in `Briefs/` (`Brief 2026-11-18`), saying what changed since the last one. **Themes**, what the sources that came in are about, is written by the model; Brainstead lists the rest from your [initiatives](help:wiki): actions **New since the last brief**, **Due soon** (within 7 days, or overdue), **To chase** (a delegated action when it's first late, then once a week), **Closed since the last brief** and **You can archive** (an initiative whose actions are all closed, and one line counting the sources nothing came of). Other open actions are only counted; the first brief of each week lists them all. When nothing came in, no model is asked, and a scheduled brief with nothing to say isn't written. **Run now** always writes today's, replacing it.
+- **Daily brief**: every day at 07:00 by default, a note of its own in `Briefs/` (`Brief 2026-11-18`), saying what changed since the last one. **Themes**, what the sources that came in are about, is written by the model; Brainstead lists the rest from your [initiatives](help:wiki): actions **New since the last brief**, **Due soon** (within 7 days, or overdue), **To chase** (a delegated action when it's first late, then once a week), **Closed since the last brief** and **You can archive** (an initiative whose actions are all closed, and one line counting the sources nothing came of). Other open actions are only counted; the first brief of each week lists them all. When nothing came in, no model is asked, and a scheduled brief with nothing to say isn't written (Recent runs says so). **Run now** always writes today's, replacing it.
 - **Weekly summary**: Friday at 16:00 by default. This is the AI-written block for the week, not the [Weekly review](app:weekly) you go through yourself.
 
 Brainstead gathers the notes, tasks and Claude Code sessions, the model writes the block, and Brainstead puts it at the top of the month's summaries note. A `##` heading inside the block is written as `###` and a `---` rule is left out, so the block stays one piece and running it again replaces all of it. While the vault is read-only, a scheduled summary is held in [Changes](app:review), and **Run now** needs Read-only off in [Settings › Vault](app:settings/vault).
