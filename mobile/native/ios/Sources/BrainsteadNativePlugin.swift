@@ -118,6 +118,8 @@ class BrainsteadNativePlugin: Plugin {
   /// Each search its own finder, kept until it answers, so two at once don't share one.
   private var finders: [ObjectIdentifier: Finder] = [:]
   private weak var web: WKWebView?
+  /// Holds the page where it is (`load`).
+  private var still: NSKeyValueObservation?
   private var settled = false
   private var printing: [Printer] = []
   private let lock = Lock()
@@ -133,6 +135,12 @@ class BrainsteadNativePlugin: Plugin {
     DispatchQueue.main.async {
       self.lock.start(webview)
       webview.scrollView.bounces = false
+      // iOS pushes the page up for the box being typed in, but the page makes its own room for the
+      // keyboard (native/frame.ts), so that takes the box off the top. Only its lists scroll.
+      self.still = webview.scrollView.observe(\.contentOffset, options: [.new]) { view, _ in
+        let rest = -view.adjustedContentInset.top
+        if view.contentOffset.y > rest { view.contentOffset.y = rest }
+      }
       webview.scrollView.pinchGestureRecognizer?.isEnabled = false
       self.settle()
     }

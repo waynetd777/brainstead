@@ -38,6 +38,12 @@ function back(): boolean {
 /** Keeps the pages clear of the bars and above the keyboard (--m-top, --m-bottom, --m-keys). */
 export function frame() {
   const root = document.documentElement;
+  // An iPhone pushes the page up to show the box being typed in, though the page has already made room
+  // for the keyboard. It does so after the keyboard is up too, when nothing changes size.
+  const still = () => {
+    const v = window.visualViewport;
+    if (!android() && (window.scrollY || v?.offsetTop)) window.scrollTo(0, 0);
+  };
   const fit = () => {
     const a = android();
     const v = window.visualViewport;
@@ -50,8 +56,7 @@ export function frame() {
     if (open) root.style.setProperty("--m-bottom", "0px");
     else if (a) root.style.setProperty("--m-bottom", `${a.bottom()}px`);
     else root.style.removeProperty("--m-bottom");
-    // An iPhone pushes the page up for the keyboard, which has already made its own room.
-    if (!a && open) window.scrollTo(0, 0);
+    still();
     // What's typed in stays in sight in the shorter page.
     if (open) requestAnimationFrame(() => document.activeElement?.scrollIntoView({ block: "nearest" }));
   };
@@ -59,4 +64,6 @@ export function frame() {
   (window as unknown as { brainsteadBack?: () => boolean }).brainsteadBack = back;
   window.addEventListener("brainstead-insets", fit);
   window.visualViewport?.addEventListener("resize", fit);
+  window.visualViewport?.addEventListener("scroll", still);
+  window.addEventListener("scroll", still);
 }
