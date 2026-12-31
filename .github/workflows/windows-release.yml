@@ -26,6 +26,8 @@ permissions:
 
 jobs:
   installer:
+    # Not for the phone app's release (tagged android), which has no installer.
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
     runs-on: windows-latest
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
