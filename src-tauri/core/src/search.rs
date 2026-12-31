@@ -75,7 +75,8 @@ enum Tok {
 /// Same three phases as the previous app: lex, apply operators, sort into kinds.
 pub fn parse_query(q: &str) -> Query {
     let mut toks = Vec::new();
-    let cs: Vec<char> = q.chars().collect();
+    // Phones and tablets type curly quotes.
+    let cs: Vec<char> = q.chars().map(|c| if matches!(c, '“' | '”' | '„') { '"' } else { c }).collect();
     let mut i = 0;
     while i < cs.len() {
         let c = cs[i];
@@ -525,6 +526,7 @@ mod tests {
         assert_eq!(q(""), Query::default());
         assert_eq!(q("Apple").bare, ["apple"]);
         assert_eq!(q("\"Orbit App\"").phrases, ["orbit app"]);
+        assert_eq!(q("-“soft launch” “Orbit App”"), q("-\"soft launch\" \"Orbit App\""));
         assert_eq!(q("\"unterminated phrase").phrases, ["unterminated phrase"]);
         assert!(q("\"\"").phrases.is_empty());
         let a = q("a AND b c");

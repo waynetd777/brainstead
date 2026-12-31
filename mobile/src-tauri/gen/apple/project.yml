@@ -34,8 +34,8 @@ targets:
       path: Share/Info.plist
       properties:
         CFBundleDisplayName: Brainstead
-        CFBundleShortVersionString: 0.1.0
-        CFBundleVersion: "0.1.0"
+        CFBundleShortVersionString: 2.6.0
+        CFBundleVersion: "2.6.0"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareController
@@ -91,8 +91,8 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        CFBundleShortVersionString: 0.1.0
-        CFBundleVersion: "0.1.0"
+        CFBundleShortVersionString: 2.6.0
+        CFBundleVersion: "2.6.0"
     entitlements:
       path: brainstead-mobile_iOS/brainstead-mobile_iOS.entitlements
       properties:

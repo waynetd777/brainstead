@@ -36,6 +36,8 @@ OUT = "src-tauri/target/release/bundle/dmg"
 INSTALLED = f"/Applications/{NAME}.app"
 # What tools/bump_version.py changes, and all the release commits.
 BUMPED = ["src-tauri/tauri.conf.json", "package.json", "package-lock.json", "src-tauri/Cargo.toml", "src-tauri/Cargo.lock"]
+BUMPED += [f"mobile/src-tauri/{f}" for f in ("tauri.conf.json", "Cargo.toml", "Cargo.lock")]
+BUMPED += [f"mobile/src-tauri/gen/apple/{f}" for f in ("project.yml", "Share/Info.plist", "brainstead-mobile_iOS/Info.plist")]
 DRY_RUN = os.environ.get("DRY_RUN", "") not in ("", "0")
 # Under each release's notes, for someone downloading it: the first-run warnings and how past them
 # (README.md, Install). Not in the update offer, which only people already past them see.
@@ -47,6 +49,7 @@ FIRST_RUN = "\n\n".join(
         "**Windows** (10 or 11, 64-bit): run `Brainstead_x64-setup.exe`, added a few minutes after the Mac's files. "
         "If Windows says it protected your PC, click **More info**, then **Run anyway**: the installer isn't code-signed. "
         "It installs for you alone, with no administrator password.",
+        "**Phones and tablets**: see [the README](https://github.com/waynetd777/brainstead#download).",
     ]
 )
 

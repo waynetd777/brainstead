@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Bumps the app's version for a release build: the last number of tauri.conf.json's version
-(0.1.0 → 0.1.1), written to package.json and src-tauri/Cargo.toml (and both lock files) too, so
-they agree. Prints the new version. A version with no release yet (no v<version> tag on origin,
+(0.1.0 → 0.1.1), written to package.json and src-tauri/Cargo.toml (and both lock files) and to the
+phone app's (mobile/src-tauri) too, so they agree. Prints the new version. A version with no release yet (no v<version> tag on origin,
 or locally when origin can't be reached) is kept, so local builds don't use up numbers.
 
     python3 tools/bump_version.py            # 0.1.0 → 0.1.1, if v0.1.0 was released
@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CONF, PACKAGE, NPMLOCK, CARGO, LOCK = (
     ROOT / p for p in ("src-tauri/tauri.conf.json", "package.json", "package-lock.json", "src-tauri/Cargo.toml", "src-tauri/Cargo.lock")
 )
+MOBILE = ROOT / "mobile/src-tauri"
 
 
 def replace(path, pattern, new, count=1):
@@ -62,6 +63,15 @@ def main():
     replace(CARGO, r'^(version = )"[^"]+"', rf'\1"{new}"')
     if LOCK.exists():
         replace(LOCK, r'^(name = "brainstead"\nversion = )"[^"]+"', rf'\1"{new}"')
+    replace(MOBILE / "tauri.conf.json", r'^(  "version": )"[^"]+"', rf'\1"{new}"')
+    replace(MOBILE / "Cargo.toml", r'^(version = )"[^"]+"', rf'\1"{new}"')
+    replace(MOBILE / "Cargo.lock", r'^(name = "brainstead-mobile"\nversion = )"[^"]+"', rf'\1"{new}"')
+    # The iPhone and iPad projects, as an iOS build would write them.
+    for name in ("project.yml", "Share/Info.plist", "brainstead-mobile_iOS/Info.plist"):
+        path = MOBILE / "gen/apple" / name
+        old_text = path.read_text(encoding="utf-8")
+        text = re.sub(r'(CFBundle(?:ShortVersionString|Version)(?:: "?|</key>\s*<string>))\d+\.\d+\.\d+', rf"\g<1>{new}", old_text)
+        path.write_text(text, encoding="utf-8", newline="\n")
     print(new)
 
 

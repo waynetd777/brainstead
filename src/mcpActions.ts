@@ -2802,6 +2802,7 @@ async function mobileSyncTool(a: Args): Promise<string> {
   const { mobileSync, mobileSources } = settings.get();
   return [
     `Mobile sync is ${mobileSync ? "on" : "off"}; sources/ ${mobileSources ? "goes to phones and tablets too" : "stays on this computer"}.`,
+    ...(mobileSync && s.address ? [`This computer's address, for a device that can't find it: ${s.address}.`] : []),
     s.devices.length
       ? `Paired:\n${s.devices.map((d) => `- ${d.name} (${d.id}), ${d.synced ? `last synced ${new Date(d.synced).toISOString().slice(0, 16).replace("T", " ")} UTC` : "not synced yet"}`).join("\n")}`
       : "No phone or tablet is paired.",

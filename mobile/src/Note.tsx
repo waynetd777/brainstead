@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api, Doc } from "../../src/api";
+import { HelpButton } from "./Help";
 import { Icon } from "../../src/icons";
 import { Markdown } from "../../src/md/Markdown";
 import { headingSlug } from "../../src/md/plugins";
@@ -108,6 +109,7 @@ export function Note({ at, back }: { at: Place; back: boolean }) {
             <Icon name="share" size={22} />
           </button>
         )}
+        <HelpButton at="Notes" />
       </header>
       {shown && sharing === path && <ShareSheet path={path} title={title} content={shown.content} onClose={() => setSharing(null)} />}
       {readable && finding === path && <FindInNote key={path} page={page} onClose={() => setFinding(null)} />}

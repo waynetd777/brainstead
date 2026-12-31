@@ -15,6 +15,14 @@ On [Features](../features.md).
 - Today: [light](today-light.png) · [dark](today-dark.png)
 - ⌘K over Today: [light](palette-light.png) · [dark](palette-dark.png)
 
+## On your phone and tablet
+
+On [On your phone and tablet](../mobile.md).
+
+- Today on a phone: [light](phone-today-light.png) · [dark](phone-today-dark.png)
+- A wiki page on a phone: [light](phone-note-light.png) · [dark](phone-note-dark.png)
+- Tasks on a tablet: [light](tablet-tasks-light.png) · [dark](tablet-tasks-dark.png)
+
 ## Tasks and GTD
 
 On [Tasks and GTD](../tasks.md).

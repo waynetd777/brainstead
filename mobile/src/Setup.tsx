@@ -6,10 +6,12 @@
 // A mock (pairing.ts): the search and the copying are only drawn.
 
 import { FormEvent, useEffect, useState } from "react";
+import { addressOf } from "./address";
 import { Icon } from "../../src/icons";
+import { HelpButton } from "./Help";
 import { hideSplash } from "../../src/splash";
 import { said } from "./lab";
-import { find, firstCopy, Found, pair as pairWith, PORT, start, thisKind } from "./link";
+import { find, firstCopy, Found, pair as pairWith, start, thisKind } from "./link";
 
 type Step = "start" | "looking" | "found" | "address" | "code" | "copying" | "done";
 
@@ -71,6 +73,7 @@ export function Setup() {
 
   return (
     <div className="m-app m-setup">
+      <HelpButton at="Pair with your computer" />
       <main aria-live="polite">
         {step === "start" && (
           <>
@@ -96,8 +99,8 @@ export function Setup() {
             <h1>{all.length ? "Choose your computer" : "No computer found"}</h1>
             {!all.length && (
               <p>
-                Open Brainstead on it and turn on <b>Settings › Mobile sync</b>, on the same Wi-Fi as this {kind}. Some work and guest
-                networks keep devices apart.
+                Open Brainstead on the computer, then turn on sync in its <b>Settings › Mobile sync</b>. Both need to be on the same Wi-Fi.
+                Some work and guest networks keep devices apart.
               </p>
             )}
             {all.map((f) => (
@@ -127,12 +130,14 @@ export function Setup() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              const [host, port] = String(new FormData(e.currentTarget).get("address")).trim().split(":");
-              choose({ name: "", host, port: Number(port) || PORT });
+              const at = addressOf(String(new FormData(e.currentTarget).get("address")));
+              choose({ name: "", ...at });
             }}
           >
             <h1>Enter its address</h1>
-            <p>Some networks hide computers from phones. Your computer shows its address under the pairing code.</p>
+            <p>
+              Some networks hide computers from phones. Brainstead on your computer shows the address in its <b>Settings › Mobile sync</b>.
+            </p>
             <input
               className="m-input"
               name="address"
@@ -153,7 +158,8 @@ export function Setup() {
           <form onSubmit={pair}>
             <h1>Enter the pairing code</h1>
             <p>
-              On {computer}, open <b>Settings › Mobile sync</b> and press <b>Pair a phone or tablet</b>. Type the code it shows.
+              Open Brainstead on {computer}, then open its <b>Settings › Mobile sync</b> and press <b>Pair a phone or tablet</b>. Type the
+              code it shows.
             </p>
             <input
               className="m-input m-code"

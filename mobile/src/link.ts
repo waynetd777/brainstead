@@ -7,6 +7,8 @@
 
 import { COMPUTER, rightCode, setPairing, thisKind, usePairing } from "./pairing";
 
+import { PORT } from "./address";
+
 export { thisKind } from "./pairing";
 
 export interface Found {
@@ -14,9 +16,6 @@ export interface Found {
   host: string;
   port: number;
 }
-
-/** The port the computer listens on, for an address typed in. */
-export const PORT = 47617;
 
 const after = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -34,6 +33,11 @@ export function pair(_: Found, code: string): Promise<void> {
   if (!rightCode(code)) return Promise.reject(new Error("That isn’t the code showing now. Check it, or show a new one on your computer."));
   setPairing({ code: null });
   return Promise.resolve();
+}
+
+/** Where the paired computer is now, typed in: some networks hide it. Says why when it isn't there. */
+export async function moveTo(_: { host: string; port: number }): Promise<void> {
+  await after(600);
 }
 
 /** The first copy; `on` gets how far it is, of 100. */

@@ -5,14 +5,19 @@ screens: [settings/mobile]
 order: 36
 summary: Keep Brainstead on your phone and tablet the same as this computer, over your own network.
 ---
-Brainstead on a phone or tablet is a companion to this computer: capture, clear the Inbox, work through tasks and projects, search, and read or share your notes. It keeps a copy of the vault, so it works anywhere, and syncs whenever it's on the same network as this computer.
+Brainstead on a phone or tablet is a companion to this computer: capture, clear the Inbox, work through tasks and projects, search, and read or share your notes. It keeps a copy of the vault, so it works anywhere, and syncs whenever it's on the same network as this computer. The **?** at the top of each of its screens has its own short help.
 
 ## Pair a phone or tablet
-1. Turn on **Sync with phones and tablets**.
+1. In Brainstead on this computer, open Settings › Mobile sync and turn on **Sync with phones and tablets**.
 2. Press **Pair a phone or tablet**. A six-digit code shows for two minutes.
 3. On the phone or tablet, open Brainstead, tap **Find my computer**, choose this computer and type the code. The first copy takes the longest; keep Brainstead open there until it's done.
 
-If it doesn't find this computer, tap **It isn't here** and type the address shown under the code. Some work and guest networks keep devices apart; syncing then needs another network, such as the phone's own hotspot.
+If it doesn't find this computer, tap **It isn't here** and type the address shown under the code.
+
+## If it can't find this computer
+A paired phone or tablet finds this computer again by itself when you both move to another network. Some work and guest networks hide computers from phones. On those, open the sync panel on the phone, tap **Can't find it? Enter its address** and type **This computer's address**, shown here under Phones and tablets. The address changes with the network.
+
+If nothing answers there either, the network keeps devices apart altogether. Syncing then needs another network, such as the phone's own hotspot. What you do on the phone waits until then.
 
 ## When it syncs
 While Brainstead is open on the phone or tablet, it sends what you do there within a couple of seconds, and looks for changes made here every 15 seconds. It also syncs when you open it, and sends anything waiting as you leave it. It doesn't sync while it's closed. **Sync now**, in its sync panel, is for when you don't want to wait.

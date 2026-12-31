@@ -178,8 +178,85 @@ body {
 
 .m-app .m-sync {
   position: relative;
-  margin-right: -10px;
   color: var(--ink3);
+}
+
+/* The computer's address, typed into the sync panel */
+.m-app .m-findit {
+  padding-left: 32px;
+}
+
+.m-address {
+  margin: 8px 0 16px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--sunk);
+}
+
+.m-address p {
+  margin: 4px 0 8px;
+}
+
+/* The ? at the top of each screen, and its folds */
+.m-app .m-helpbtn {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  border-radius: 12px;
+  color: var(--ink3);
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.m-notebar .m-helpbtn {
+  margin-left: -8px;
+}
+
+.m-setup > .m-helpbtn {
+  position: absolute;
+  top: var(--m-top);
+  right: var(--m-side);
+}
+
+.m-help section {
+  border-top: 1px solid var(--line);
+}
+
+.m-help section:first-child {
+  border-top: 0;
+}
+
+.m-help h3 {
+  margin: 0;
+}
+
+.m-app .m-help h3 button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.m-help h3 svg {
+  color: var(--ink3);
+}
+
+.m-help [aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+.m-help ul {
+  margin: 0 0 16px;
+  padding-left: 20px;
+}
+
+.m-help li {
+  margin-bottom: 8px;
 }
 
 .m-app .m-sync.wait {

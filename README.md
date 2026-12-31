@@ -26,6 +26,18 @@ For Windows 10 or 11 (64-bit). WebView2, which it runs in, is already part of bo
 3. The installer isn't signed yet, so SmartScreen shows "Windows protected your PC". Click **More info**, then **Run anyway**.
 4. Open Brainstead from the Start menu. There is no Full Disk Access step on Windows: choose your vault folder, or click **Create a new vault** for a new one with a few example notes to try things on.
 
+### iPhone and iPad
+
+Coming soon, through Apple's TestFlight, for iOS or iPadOS 16 or later.
+
+### Android
+
+For Android 9 or later. It syncs with Brainstead on your computer, so install that first. Google Play Protect blocks apps that aren't from the Play Store, so first pause it: in the Play Store, tap your profile picture › the settings cog › **Play Protect** › **Pause**. Then, on your phone or tablet, download [Brainstead.apk](https://github.com/waynetd777/brainstead/releases/download/android/Brainstead.apk) and open it. Android asks once to allow installing apps from your browser; allow it, then tap **Install**. Turn Play Protect back on afterwards. For a new version, do the same again: it installs over the old one.
+
+Then [pair it with your computer](docs/mobile.md#pairing).
+
+### Your vault
+
 Brainstead opens a vault you choose read-only (a new one it makes for you opens writable). When you're ready for it to change files (ticking tasks, saving notes), turn off **Read-only** in Settings › Vault. See [First run](docs/features.md#first-run). To build it yourself instead, see [Building it](#building-it).
 
 Brainstead checks for a new version once a day and offers to install it, on a Mac and on Windows; Brainstead › Check for Updates… (Settings › About › Check for Updates… on Windows) checks now.
@@ -40,6 +52,7 @@ Brainstead checks for a new version once a day and offers to install it, on a Ma
 - **Teams, Outlook and Slack, captured for you (macOS and Windows).** Capture what's open with the Chrome extensions, or turn on the sync to read your own chats, meeting transcripts, Inbox mail and calendar into `sources/` on their own. It uses your open Teams tab's sign-in, reads only and uses no Microsoft Graph. It keeps itself signed in: the extensions reload a background tab just before a token runs out, a token turned down for a moment is tried again at the next sync, and the top-bar dot and notifications speak only of a problem that has lasted. [Sync](docs/wiki.md#sync) Slack syncs the same way, while Slack is open in a browser tab. Sync now, Fetch again and an assistant's pull of a topic run in the background, so a long back-fill never times an assistant out: it follows the run with `run_status`.
 - **Ask.** Chat with your assistant (Claude Code, Codex, Copilot, Antigravity, or Ollama's local models) about your vault, or let it drive Brainstead from a terminal. It can do almost anything you can do in the app. It can add images for the notes it writes, too. You pick the model, and how much effort each assistant puts in (for each chat and background job, too), or leave that to it. Every change is listed in Changes, where you can revert it, and so is every move to the Trash, yours included. [Ask and assistants](docs/ask.md)
 - **Tools.** Draft reply drafts an answer to an email or Teams thread and can leave it in Outlook or Teams, unsent, for you to send. Meeting notes turns a Teams transcript into a meeting note. Compare checks a document against the policy it must follow (Doc check), or compares any two documents. [Meeting notes and the other tools](docs/wiki.md#meeting-notes-and-the-other-tools)
+- **On your phone and tablet.** A companion for Android, and soon for iPhone and iPad: capture, clear the Inbox, work through tasks and projects, search, read and share. It works offline and syncs with your computer over your own network, encrypted, with no account and no server. [On your phone and tablet](docs/mobile.md)
 - **Day to day.** A menu-bar icon (a system tray icon on Windows), a daily brief of what changed, what's due and who to chase (paused while you're away), scheduled daily and weekly summaries, a daily check of the wiki, and help on every screen (`?`). [Day to day](docs/day-to-day.md)
 
 [Features](docs/features.md) has the first run, the window and the keys.

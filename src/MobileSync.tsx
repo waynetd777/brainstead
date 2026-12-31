@@ -164,6 +164,16 @@ export function MobileSyncPane() {
                 </button>
               </div>
             )}
+            {!s.code && s.address && (
+              <div className="srow">
+                <Icon name="laptop" className="tint-off" />
+                <div className="t">
+                  <div className="pt">This computer’s address</div>
+                  <div className="faint">For a phone or tablet that can’t find it on this network.</div>
+                </div>
+                <span className="selectable">{s.address}</span>
+              </div>
+            )}
           </div>
         </section>
       )}

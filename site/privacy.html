@@ -1,0 +1,92 @@
+<!doctype html>
+<!-- Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later. -->
+<!-- See LICENSE for the full text. -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy: Brainstead</title>
+  <meta name="description" content="Brainstead collects nothing about you. Your notes stay on your devices; this is when the app goes online, and why.">
+  <link rel="canonical" href="https://brainstead.davies.co.za/privacy.html">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="apple-touch-icon" href="img/icon-180.png">
+  <link rel="icon" href="img/mark.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="./"><img src="img/mark.svg" alt="" width="22" height="22">Brainstead</a>
+    <nav class="nav-links">
+      <a href="./#gtd">Tasks</a>
+      <a href="./#notes">Notes</a>
+      <a href="./#wiki">Wiki</a>
+      <a href="./#ask">Ask</a>
+      <a href="./#mobile">Mobile</a>
+      <a href="./#more">More</a>
+      <a href="tutorials/">Tutorials</a>
+    </nav>
+    <a class="btn btn-sm" href="./#download">Download</a>
+  </div>
+</header>
+
+<main id="top" class="policy">
+  <h1>Privacy</h1>
+  <p class="lede">Brainstead collects nothing about you. There's no account, no analytics, no ads and no tracking, and nothing is sent to me or to anyone on my behalf.</p>
+  <p>Last updated 31 December 2026. This covers Brainstead on Mac, Windows, iPhone, iPad and Android.</p>
+
+  <h2>What stays on your devices</h2>
+  <p>Your notes, tasks, sources and settings are files on your own computer. If you keep them in a folder that OneDrive, iCloud Drive or Dropbox syncs, that service has them too, under its own terms.</p>
+  <p>A phone or tablet you pair keeps its own copy in the app's private storage, left out of the device's backups. Unpairing the device deletes that copy.</p>
+
+  <h2>Syncing a phone or tablet</h2>
+  <p>A phone or tablet syncs directly with Brainstead on your computer, over the network they're both on. What passes between them is encrypted with a key only the two devices have. There's no server in between.</p>
+
+  <h2>When the phone and tablet app goes online</h2>
+  <p>It connects only to your computer, with two exceptions:</p>
+  <ul>
+    <li><b>Pictures from the web.</b> A note that shows a picture from a website loads it from that site when you open the note.</li>
+    <li><b>Links you open</b> go to your browser, under those sites' own privacy terms.</li>
+  </ul>
+  <p>If you install it through TestFlight, Apple collects its own information about testing, such as crashes, and shares it with me. Apple's terms cover that.</p>
+
+  <h2>When the computer app goes online</h2>
+  <ul>
+    <li><b>Updates.</b> It asks GitHub for a new version once a day.</li>
+    <li><b>AI assistants.</b> Ask, ingest, summaries and the other AI features run the assistant you've installed and signed in to yourself: Claude Code, Codex, GitHub Copilot or Antigravity. What it reads from your notes goes to that assistant's provider, under your own account and their terms. Scheduled jobs do this without asking each time, while they're turned on. Ollama's local models run on your computer.</li>
+    <li><b>Teams, Outlook and Slack.</b> If you turn on the sync, Brainstead reads your own chats, mail and calendar from Microsoft and Slack, using the sign-in of your open browser tabs, and saves them in your notes folder. A reply you've drafted can be put in Outlook or Teams for you to send.</li>
+    <li><b>Browser extensions.</b> What you capture goes to Brainstead on the same computer, and nowhere else.</li>
+    <li><b>Pictures and links</b> work as they do on a phone.</li>
+  </ul>
+  <p>Each of these services sees your IP address and what was asked for, as any website does.</p>
+
+  <h2>Permissions</h2>
+  <ul>
+    <li><b>Local network</b>, on a phone or tablet, to find your computer and sync.</li>
+    <li><b>Face ID, a fingerprint or your passcode</b>, to unlock the app. The device does the check; Brainstead only learns whether it passed.</li>
+    <li><b>Full Disk Access</b>, on a Mac and only if you give it, to read a notes folder kept in cloud storage without asking for each one.</li>
+    <li><b>Notifications</b>, on a computer, to tell you when something needs you.</li>
+  </ul>
+
+  <h2>Questions</h2>
+  <p>Brainstead is free software, so anyone can read its code on <a href="https://github.com/waynetd777/brainstead">GitHub</a>. For questions, <a href="https://github.com/waynetd777/brainstead/issues">open an issue there</a>.</p>
+</main>
+
+<footer class="foot">
+  <nav class="foot-links">
+    <a href="./">Home</a>
+    <a href="tutorials/">Tutorials</a>
+    <a href="https://github.com/waynetd777/brainstead#readme">Guide</a>
+    <a href="https://github.com/waynetd777/brainstead/releases">Releases</a>
+    <a href="https://github.com/waynetd777/brainstead/blob/main/LICENSE">Licence</a>
+  </nav>
+  <p class="copy">© 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.</p>
+</footer>
+
+</body>
+</html>

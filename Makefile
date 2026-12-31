@@ -20,7 +20,7 @@ SIGN_ID  := $(APPLE_SIGNING_IDENTITY)
 # "-" is an ad-hoc signature: an empty identity makes the bundler fail instead.
 export APPLE_SIGNING_IDENTITY := $(if $(SIGN_ID),$(SIGN_ID),-)
 
-.PHONY: check test lint fmt app install-app dmg release dev icons sign-check screenshots evals mobile mobile-clean mobile-icons android-device ios-device ios-install help
+.PHONY: check test lint fmt app install-app dmg release dev icons sign-check screenshots evals mobile mobile-clean mobile-icons android-device android-release android-publish ios-device ios-install ios-store ios-testflight help
 
 ## cargo test and Clippy, the TypeScript type-check and ESLint, Vitest, the tools' Python tests (tools/*_test.py), and the formatting and repo checks: side by side (tools/check.py), cargo in its own target folder so make dev doesn't hold it up.
 check:
@@ -167,6 +167,48 @@ android-device:
 	  --out mobile/src-tauri/target/brainstead.apk $(ANDROID_APK)
 	@for d in $(or $(DEVICE),$$($(ADB) devices | awk 'NR>1 && $$2=="device" {print $$1}')); do \
 	  echo "installing on $$d"; $(ADB) -s $$d install -r mobile/src-tauri/target/brainstead.apk </dev/null || exit 1; done
+
+# The Android app people download, signed with the release key: a keystore outside the repo (alias brainstead)
+# whose password is the keychain item brainstead-android-keystore. Keep both backed up: an update signed with any
+# other key won't install over the app. A device with a build from android-device (the debug key) uninstalls it first.
+KEYSTORE ?= $(HOME)/.tauri/brainstead-android-release.jks
+RELEASE_DIR = mobile/src-tauri/target/android
+RELEASE_APK = $(RELEASE_DIR)/Brainstead.apk
+
+## Build the Android app people download (mobile/src-tauri/target/android/Brainstead.apk), signed with the release key.
+android-release:
+	@test -f "$(KEYSTORE)" || (echo "No release keystore at $(KEYSTORE)"; exit 1)
+	export ANDROID_HOME="$(ANDROID_HOME)" NDK_HOME="$(NDK_HOME)" JAVA_HOME="$(ANDROID_JAVA)"; \
+	  $(MOBILE_TAURI) android build --apk --target aarch64 --ci
+	@mkdir -p $(RELEASE_DIR)
+	"$(ANDROID_BUILD_TOOLS)/zipalign" -f -p 4 $(ANDROID_APK) $(RELEASE_DIR)/aligned.apk
+	@KS_PASS="$$(security find-generic-password -s brainstead-android-keystore -w)" JAVA_HOME="$(ANDROID_JAVA)" \
+	  "$(ANDROID_BUILD_TOOLS)/apksigner" sign --ks "$(KEYSTORE)" --ks-key-alias brainstead --ks-pass env:KS_PASS \
+	  --out $(RELEASE_APK) $(RELEASE_DIR)/aligned.apk
+	@JAVA_HOME="$(ANDROID_JAVA)" "$(ANDROID_BUILD_TOOLS)/apksigner" verify $(RELEASE_APK) && echo "wrote $(RELEASE_APK)"
+
+# Never marked latest, so the desktop's download links and its update check (releases/latest) aren't moved.
+## Upload the Android app to the GitHub release tagged android (made the first time), which the website links to.
+android-publish:
+	@test -f $(RELEASE_APK) || (echo "No $(RELEASE_APK): make android-release first"; exit 1)
+	gh release view android >/dev/null 2>&1 || gh release create android --title "Brainstead for Android" --latest=false \
+	  --notes "The Android app, for phones and tablets. It syncs with Brainstead on a Mac or Windows PC. The README says how to install it."
+	gh release upload android $(RELEASE_APK) --clobber
+
+# The App Store Connect API key: its .p8 in ~/.appstoreconnect/private_keys, its ids in the keychain.
+ASC_KEY ?= $(shell security find-generic-password -s asc-key-id -w 2>/dev/null)
+ASC_ISSUER ?= $(shell security find-generic-password -s asc-issuer-id -w 2>/dev/null)
+
+## Build the iPhone and iPad app for the App Store, without uploading it.
+ios-store:
+	@test -n "$(TEAM)" || (echo "Give TEAM=<your Apple team id>, or keep it in the keychain item brainstead-apple-team-id"; exit 1)
+	@APPLE_DEVELOPMENT_TEAM="$(TEAM)" python3 tools/ios_build.py $$(date +%Y%m%d.%H%M)
+
+## Build the iPhone and iPad app and upload it to TestFlight.
+ios-testflight: ios-store
+	@test -n "$(ASC_KEY)" -a -n "$(ASC_ISSUER)" || (echo "Keep the App Store Connect API key's ids in the keychain items asc-key-id and asc-issuer-id"; exit 1)
+	@xcrun altool --upload-app --type ios --file mobile/src-tauri/gen/apple/build/arm64/*.ipa --apiKey $(ASC_KEY) --apiIssuer $(ASC_ISSUER)
+	@echo "Uploaded: it shows in App Store Connect › TestFlight once Apple has processed it"
 
 ## Build the mobile app and install it on every iPhone and iPad paired with this Mac (TEAM=<team id>, DEVICE=<udid> for one).
 ios-device:

@@ -132,25 +132,57 @@ fn url_of(f: &Found) -> String {
     format!("http://{}:{}", f.host, f.port)
 }
 
+/// An address typed in, as where to reach the computer.
+fn url_at(host: &str, port: u16) -> Res<String> {
+    let host = host.trim();
+    if host.is_empty()
+        || !host
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || ".-".contains(c))
+    {
+        return Err("That isn't an address.".into());
+    }
+    Ok(format!("http://{host}:{port}"))
+}
+
+/// The computer paired with is at `host` now: kept once it has answered there, for a network that
+/// hides it from the search (`reach`).
+#[tauri::command]
+async fn sync_address(app: AppHandle, host: String, port: u16) -> Res<()> {
+    off(move || {
+        let url = url_at(&host, port)?;
+        let m = app.state::<Mobile>();
+        let _one = held(&m.syncing);
+        let mut k = held(&m.kept)
+            .clone()
+            .filter(|k| !k.removed)
+            .ok_or("This device isn't paired.")?;
+        Link::new(&url, &k.pairing)
+            .and_then(|mut l| l.hello(false))
+            .map_err(|e| match e {
+                LinkError::Away(_) => format!("Nothing answered at {}.", host.trim()),
+                // Another computer's Brainstead, or one that has forgotten this device: which can't be told.
+                LinkError::NotPaired => format!(
+                    "That isn't {}, or it no longer knows this device.",
+                    k.pairing.name
+                ),
+                LinkError::Failed(m) => m,
+            })?;
+        k.url = url;
+        m.keep(&app, Some(k))?;
+        m.away.store(false, Ordering::SeqCst);
+        Ok(())
+    })
+    .await?
+}
+
 /// Pairs with the computer at `host` with the code it shows. Answers its name.
 #[tauri::command]
 async fn sync_pair(app: AppHandle, host: String, port: u16, code: String) -> Res<String> {
     off(move || {
-        let host = host.trim().to_string();
-        if host.is_empty()
-            || !host
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || ".-".contains(c))
-        {
-            return Err("That isn't an address.".into());
-        }
+        let url = url_at(&host, port)?;
         let m = app.state::<Mobile>();
         let _one = held(&m.syncing);
-        let url = url_of(&Found {
-            name: String::new(),
-            host,
-            port,
-        });
         client::hello(&url).map_err(|e| e.to_string())?;
         let name = native(&app)
             .device_name()
@@ -484,6 +516,7 @@ pub fn run() {
             sync_dismiss,
             sync_find,
             sync_pair,
+            sync_address,
             sync_now,
             sync_unpair,
             file_pdf,

@@ -6,8 +6,9 @@ import { useEffect, useState } from "react";
 import { Icon } from "../../src/icons";
 import { toast } from "../../src/Toast";
 import { ago, Switch } from "../../src/ui";
+import { addressOf } from "./address";
 import { lab, said, syncLine, useLab } from "./lab";
-import { pairAgain, thisKind, unpair, useComputer, useLinked } from "./link";
+import { moveTo, pairAgain, thisKind, unpair, useComputer, useLinked } from "./link";
 import { type Lock, readLock, setLock } from "./lock";
 import { Sheet } from "./Sheet";
 
@@ -58,6 +59,64 @@ function LockRow() {
         />
       )}
     </div>
+  );
+}
+
+/** The computer's address, typed in: some networks hide it from the search. */
+function AddressRow({ computer }: { computer: string }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [wrong, setWrong] = useState<string | null>(null);
+  if (!open)
+    return (
+      <button type="button" className="m-link m-findit" title={`Type ${computer}’s address on this network`} onClick={() => setOpen(true)}>
+        Can’t find it? Enter its address
+      </button>
+    );
+  return (
+    <form
+      className="m-address"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (busy) return;
+        setBusy(true);
+        setWrong(null);
+        moveTo(addressOf(String(new FormData(e.currentTarget).get("address"))))
+          .then(() => setOpen(false))
+          .catch((e) => setWrong(said(e)))
+          .finally(() => setBusy(false));
+      }}
+    >
+      <b>Enter its address</b>
+      <p>
+        To see it, open Brainstead on {computer}, then its <b>Settings › Mobile sync</b>.
+      </p>
+      <input
+        className="m-input"
+        name="address"
+        aria-label="The computer’s address"
+        aria-invalid={!!wrong}
+        placeholder="192.168.1.20"
+        autoCapitalize="none"
+        autoCorrect="off"
+        required
+        autoFocus
+        onChange={() => setWrong(null)}
+      />
+      {wrong && (
+        <p className="m-bad" role="alert">
+          {wrong}
+        </p>
+      )}
+      <div className="m-chips">
+        <button type="submit" className="m-chip" disabled={busy} title="Connect to this address and sync">
+          {busy ? "Connecting…" : "Connect"}
+        </button>
+        <button type="button" className="m-chip" title="Leave the address as it was" onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -121,6 +180,7 @@ export function SyncSheet({ onClose }: { onClose: () => void }) {
           </button>
         )}
       </div>
+      {s.offline && <AddressRow computer={computer} />}
       <LockRow />
       {sure && (
         <div className="m-problem">

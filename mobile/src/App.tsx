@@ -6,6 +6,7 @@ import { ReactNode, useEffect, useRef, useState } from "react";
 import { useInbox, useProjects } from "../../src/gtd";
 import { projectName } from "../../src/gtd";
 import { Icon } from "../../src/icons";
+import { HelpButton } from "./Help";
 import { ImageViewerHost } from "../../src/ImageViewer";
 import { nav, Place, place, samePlace, Screen } from "../../src/nav";
 import { toClarify } from "../../src/needsYou";
@@ -195,6 +196,7 @@ export function App() {
             )}
             <h1 className={project ? "m-name" : undefined}>{title}</h1>
             <SyncButton onOpen={() => setSheet("sync")} />
+            <HelpButton at={HELP[under.screen] ?? "Today"} />
           </header>
           {!wide && !up && (under.screen === "tasks" || under.screen === "projects") && <Sides on={under.screen} />}
           {wide && !wider && under.screen === "tasks" && (
@@ -259,6 +261,16 @@ export function App() {
     </div>
   );
 }
+
+/** The guide's section for each screen (docs/mobile.md). */
+const HELP: Partial<Record<Place["screen"], string>> = {
+  today: "Today",
+  inbox: "Inbox",
+  tasks: "Tasks",
+  projects: "Projects",
+  search: "Search",
+  doc: "Notes",
+};
 
 /** The two sides of a phone's To do. */
 function Sides({ on }: { on: "tasks" | "projects" }) {

@@ -206,6 +206,7 @@ The prototype's pages in a real app for iPhone, iPad and Android, synced with th
 - **Sharing:** `mobile/src/native/files.ts` lays the note out in a hidden frame (`print.html`), then hands native code one document with its styles, fonts and pictures inside it and no scripts. iOS prints it with `UIPrintPageRenderer`, which adds the footer (`Printer.swift`); Android with its web view's print adapter, whose footer comes from the page's print styles (`PdfPrint.kt`, in `android.print` because the adapter's callbacks can only be made there). A frame has no Tauri of its own, so `native/core.ts` calls through its parent.
 - **Shared in:** iOS has a share extension (`gen/apple/Share`, target `brainstead-share` in `project.yml`; run `xcodegen generate` in `gen/apple` after changing that file). It leaves each item in the app group's folder, and the page captures them on opening (`mobile/src/native/shared.ts`). On Android the main activity takes `ACTION_SEND` text and opens the Capture sheet.
 - **Lock:** `Lock.swift` and `Lock.kt` cover the app and ask at launch or after a minute away. On by default once a device is paired, unless it has no passcode. It guards the screen; the notes' encryption is the device's own.
+- **Help:** the **?** on each screen (`mobile/src/Help.tsx`) shows the `-` lines of `docs/mobile.md` as folds, so keep those short, with no links or code.
 - **Shared crate:** `src-tauri/sync` (`brainstead-sync`): what a phone can do (`actions.rs`), its engine (`phone.rs`, which the prototype's server runs too), the computer's server (`host.rs`), the phone's side of a sync (`client.rs`) and the encryption (`crypto.rs`). Its tests sync over a real connection.
 - **When:** `mobile/src/native/lab.ts`. Every 15 seconds the phone asks for the mark of the computer's files (`files::mark`: names, times and lengths, nothing read) and syncs only if it has changed or something is waiting. Every fourth time, on opening and after a change it syncs whatever the mark says, because that compares what's in the files. On leaving, it sends what's waiting; iOS is asked for 15 seconds to do it.
 - **Desktop:** `src-tauri/src/mobile.rs`. A phone's action is done under the same write lock as the window's edits and recorded in Changes; a rename or a move to the Trash goes through `changes::submit`, so one that touches a template is held.
@@ -213,6 +214,15 @@ The prototype's pages in a real app for iPhone, iPad and Android, synced with th
 - **Protocol:** plain HTTP on port 47617 (any free one if it's taken), announced as `_brainstead._tcp`. A six-digit code, good for two minutes and five tries, agrees a key (SPAKE2); every request and answer after that is AES-256-GCM with a counter that refuses replays.
 
 Devices: `make android-device` installs on every Android device adb sees, `make ios-device` on every iPhone and iPad paired with the Mac. To try pairing without the desktop app, serve a copy of the fixture vault: `cargo run -p brainstead-sync --all-features --example computer -- <vault copy> <data folder>` prints the codes.
+
+### Releasing the phone apps
+
+They have the desktop's version number: `tools/bump_version.py` writes it to `mobile/src-tauri` too, and `make release` commits it. Release the desktop first, then build these from that commit.
+
+- **Android:** `make android-release` builds and signs `mobile/src-tauri/target/android/Brainstead.apk`; `make android-publish` uploads it to the GitHub release tagged `android`, which the README and the website link to and which is never marked latest. The key is `~/.tauri/brainstead-android-release.jks` and its password the keychain item `brainstead-android-keystore`. Keep both backed up: an update signed with another key won't install over the app. A device with an `android-device` build has to unpair and uninstall it first, because that's signed with the debug key.
+- **iPhone and iPad:** `make ios-store` makes the App Store build and uploads nothing; `make ios-testflight` makes it and uploads it to TestFlight, with an App Store Connect API key (the `.p8` in `~/.appstoreconnect/private_keys`, its ids in the keychain items `asc-key-id` and `asc-issuer-id`). Apple reviews the first build for outside testers, which takes about a day. App Store Connect needs an app record for `com.wayned.brainstead.mobile`; the share panel's id is `com.wayned.brainstead.mobile.share`.
+
+Until Apple approves the first outside build, the README and `site/index.html` say "Coming soon" for iPhone and iPad; the public TestFlight link and the install steps go there (the sibling apps' READMEs have the wording).
 
 ## The product page
 

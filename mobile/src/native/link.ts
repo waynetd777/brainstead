@@ -8,11 +8,10 @@ import { invoke } from "@tauri-apps/api/core";
 import { Store, useStore } from "../../../src/store";
 import type { Found } from "../link";
 import { said } from "../labStatus";
-import { copyAll, refreshStatus } from "./lab";
+import { copyAll, lab, refreshStatus } from "./lab";
 import { linked } from "./linked";
 
 export type { Found } from "../link";
-export const PORT = 47617;
 
 /** A tablet's shorter side is 600 points or more. */
 export const thisKind = () => (Math.min(screen.width, screen.height) >= 600 ? "tablet" : "phone");
@@ -36,6 +35,16 @@ export async function pair(at: Found, code: string): Promise<void> {
     settingUp.set(false);
     throw new Error(said(e), { cause: e });
   }
+}
+
+/** Where the paired computer is now, typed in. Kept once it has answered there, then synced with. */
+export async function moveTo(at: { host: string; port: number }): Promise<void> {
+  try {
+    await invoke("sync_address", at);
+  } catch (e) {
+    throw new Error(said(e), { cause: e });
+  }
+  await lab.sync();
 }
 
 export const firstCopy = copyAll;
