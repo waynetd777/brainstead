@@ -174,6 +174,8 @@ ios-device:
 	@test -n "$(IOS_DEVICES)" || (echo "No iPhone or iPad found: wake it or plug it in, or give DEVICE=<udid> (xcrun devicectl list devices)"; exit 1)
 	rm -rf mobile/src-tauri/gen/apple/assets
 	@cp mobile/src-tauri/gen/apple/brainstead-mobile.xcodeproj/project.pbxproj mobile/src-tauri/target/project.pbxproj.kept
+	@# Tauri gives the team to the app only: the share panel's is put in here, and taken out again below.
+	@sed -i '' 's/"$$(APPLE_DEVELOPMENT_TEAM)"/$(TEAM)/' mobile/src-tauri/gen/apple/brainstead-mobile.xcodeproj/project.pbxproj
 	@(export APPLE_DEVELOPMENT_TEAM="$(TEAM)"; $(MOBILE_TAURI) ios build --export-method debugging --ci); s=$$?; \
 	  mv mobile/src-tauri/target/project.pbxproj.kept mobile/src-tauri/gen/apple/brainstead-mobile.xcodeproj/project.pbxproj; exit $$s
 	rm -rf mobile/src-tauri/target/ipa && mkdir -p mobile/src-tauri/target/ipa

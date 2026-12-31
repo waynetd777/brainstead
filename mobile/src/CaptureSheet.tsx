@@ -12,6 +12,13 @@ import { Sheet } from "./Sheet";
 /** What was typed but not added: closing the sheet by mistake doesn't lose it. */
 const draft: { kind: CaptureKind; text: string } = { kind: "task", text: "" };
 
+/** Words shared from another app, for the sheet when it opens; what was typed before stays under them. */
+export function draftShared(text: string) {
+  const all = [text, draft.text.trim()].filter(Boolean).join("\n");
+  // More than a line is more likely a thought.
+  Object.assign(draft, { kind: all.includes("\n") ? "thought" : "task", text: all });
+}
+
 export function CaptureSheet({ onClose }: { onClose: () => void }) {
   const [kind, setKind] = useState<CaptureKind>(draft.kind);
   const [text, setText] = useState(draft.text);

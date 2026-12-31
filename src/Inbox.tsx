@@ -12,7 +12,7 @@ import { ask as askChats, askedFromInbox } from "./askState";
 import { UpdateBox } from "./UpdateBox";
 import { nav, openDoc, useViewState } from "./nav";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { sampleSuggestion, sceneInboxSuggest } from "./scene";
+import { sampleSuggestion, sceneInboxEdit, sceneInboxSuggest } from "./scene";
 import { api, ClarifySuggestion, InboxItem, ProjectRow } from "./api";
 import { prepareCapture } from "./Capture";
 import {
@@ -53,12 +53,15 @@ import {
   eachItem,
   eachSaid,
   choiceGroups,
+  cleanWords,
   inboxChoices,
   inboxItemKind,
   leadChoice,
   makeTask,
   newReferenceNote,
+  rewordItem,
   settleInboxItem,
+  startWords,
   suggestKind,
   trashCapture,
 } from "./inboxActions";
@@ -349,11 +352,50 @@ export function InboxScreen() {
       })
       .catch(() => {});
   }, [prepped]);
-  const idx = Math.max(
-    0,
-    items.findIndex((i) => key(i) === sel),
-  );
+  // An item whose words were just changed has a new key: until the list reloads it's under its old one.
+  const [renamed, setRenamed] = useState<{ from: string; to: string } | null>(null);
+  const selAt = items.findIndex((i) => key(i) === sel);
+  const idx = Math.max(0, selAt < 0 && renamed?.to === sel ? items.findIndex((i) => key(i) === renamed.from) : selAt);
   const cur = items[idx] ?? null;
+  const [editing, setEditing] = useState<string | null>(null);
+  useEffect(() => {
+    const i = sceneInboxEdit.get() && items.find((x) => x.kind === "thought" || x.kind === "task");
+    if (!i) return;
+    sceneInboxEdit.set(false);
+    setSel(key(i));
+    setEditing(key(i));
+  }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
+  const openKey = useRef<string | null>(null);
+  useEffect(() => {
+    openKey.current = cur ? key(cur) : null;
+  });
+  // Changed words being saved: a choice clicked straight from the box waits for them, and acts on the
+  // item as it is then.
+  const saving = useRef<Promise<InboxItem | null> | null>(null);
+  const reword = (i: InboxItem, text: string) => {
+    setEditing(null);
+    const words = cleanWords(i, text);
+    if (!words || words === startWords(i)) return;
+    const was = key(i);
+    const now = rewordItem(i, text)
+      .then((n) => {
+        setRenamed({ from: was, to: key(n) });
+        // Its suggestion was about the old words.
+        setSugg((m) => Object.fromEntries(Object.entries(m).filter(([x]) => x !== was && x !== key(n))));
+        setChecked((c) => c.map((k) => (k === was ? key(n) : k)));
+        if (openKey.current === was) setSel(key(n));
+        toast("Saved", { label: "Undo", kbd: "⌘Z", run: () => void undoLast() }, "ok");
+        return n;
+      })
+      .catch((e) => {
+        reportEditError(e);
+        return null;
+      })
+      .finally(() => {
+        if (saving.current === now) saving.current = null;
+      });
+    saving.current = now;
+  };
   // Screenshots: the open item shows a sample suggestion, as Suggest would make.
   useEffect(() => {
     if (!sceneInboxSuggest.get() || !cur || unsuggested(cur)) return;
@@ -394,6 +436,11 @@ export function InboxScreen() {
       });
   };
 
+  /** `outcome`, once changed words are saved; not at all when they couldn't be. */
+  const choose = (i: InboxItem, s: Parameters<typeof outcome>[1]) => {
+    if (!saving.current) return void outcome(i, s);
+    void saving.current.then((n) => n && outcome(n, s));
+  };
   const outcome = (i: InboxItem, s: ClarifySuggestion | { becomes: string; text?: string; project?: string | null }) => {
     const proj = s.project ? (active.find((p) => p.name.toLowerCase() === s.project!.toLowerCase())?.path ?? null) : null;
     // An action's due date comes with it.
@@ -501,13 +548,15 @@ export function InboxScreen() {
       const map: Record<string, string> = Object.fromEntries(
         inboxChoices(cur).map((b) => [keyOf(b, cur) === "⌫" ? "Backspace" : keyOf(b, cur).toLowerCase(), b]),
       );
-      if (e.key === "u" && !map.u && !busy(cur) && updBtn.current) {
+      if (e.key === "e" && !map.e && cur.kind !== "capture") {
+        if (!e.repeat && !isStrayKey(e)) setEditing(key(cur));
+      } else if (e.key === "u" && !map.u && !busy(cur) && updBtn.current) {
         if (!e.repeat && !isStrayKey(e)) setUpd(updBtn.current.getBoundingClientRect());
       } else if (e.key === "j" || e.key === "ArrowDown") setSel(key(items[Math.min(items.length - 1, idx + 1)]));
       else if (e.key === "k" || e.key === "ArrowUp") setSel(key(items[Math.max(0, idx - 1)]));
       else if ((e.key === "Enter" && s) || map[e.key]) {
         // A held key repeats: it acts once, and not again while that action is still under way.
-        if (!e.repeat && !inFlight.current && !isStrayKey(e)) outcome(cur, e.key === "Enter" && s ? s : { becomes: map[e.key] });
+        if (!e.repeat && !inFlight.current && !isStrayKey(e)) choose(cur, e.key === "Enter" && s ? s : { becomes: map[e.key] });
       } else return;
       e.preventDefault();
     };
@@ -712,7 +761,14 @@ export function InboxScreen() {
               {cur.kind === "capture" ? (
                 <CaptureBody item={cur} />
               ) : (
-                <ItemBody text={cur.kind === "action" ? actionBody(cur) : itemText(cur)} />
+                <ItemBody
+                  text={cur.kind === "action" ? actionBody(cur) : itemText(cur)}
+                  item={cur}
+                  editing={editing === key(cur)}
+                  onEdit={() => setEditing(key(cur))}
+                  onSave={(text) => reword(cur, text)}
+                  onCancel={() => setEditing(null)}
+                />
               )}
               {progress(cur) && (
                 <div className={`doc-banner ${progress(cur)!.busy ? "" : "warn"}`} role="status">
@@ -730,7 +786,7 @@ export function InboxScreen() {
               {unsuggested(cur) ? null : sugg[key(cur)] ? (
                 <SuggestionCard
                   s={sugg[key(cur)]}
-                  onAccept={busy(cur) ? undefined : (text) => outcome(cur, text ? { ...sugg[key(cur)], text } : sugg[key(cur)])}
+                  onAccept={busy(cur) ? undefined : (text) => choose(cur, text ? { ...sugg[key(cur)], text } : sugg[key(cur)])}
                   onSkip={() => {
                     const k = key(cur);
                     setSugg((m) => Object.fromEntries(Object.entries(m).filter(([x]) => x !== k)));
@@ -768,7 +824,7 @@ export function InboxScreen() {
                                 type="button"
                                 className={`key ${b === leadChoice(cur) && !sugg[key(cur)] ? "rec" : ""}`}
                                 title={`${c.tip(cur)} (${keyOf(b, cur)})`}
-                                onClick={() => outcome(cur, { becomes: b })}
+                                onClick={() => choose(cur, { becomes: b })}
                               >
                                 <span className="grow">{c.label(cur)}</span>
                                 <span className="kbd">{keyOf(b, cur)}</span>
@@ -787,7 +843,7 @@ export function InboxScreen() {
                       type="button"
                       className="btn sm ghost iask"
                       title={`${CHOICE.ask.tip(cur)} (${keyOf("ask", cur)})`}
-                      onClick={() => outcome(cur, { becomes: "ask" })}
+                      onClick={() => choose(cur, { becomes: "ask" })}
                     >
                       <Icon name="ask" size={13} />
                       {CHOICE.ask.label(cur)}
@@ -933,17 +989,92 @@ function CaptureBody({ item }: { item: InboxItem }) {
 /** An action's text, then the quotes it came from (the header above says where it is). */
 const actionBody = (i: InboxItem) => [i.text.trim(), "", ...(i.action?.quotes ?? []).map((q) => `> ${q}`)].join("\n");
 
-function ItemBody({ text }: { text: string }) {
+function ItemBody({
+  text,
+  item,
+  editing,
+  onEdit,
+  onSave,
+  onCancel,
+}: {
+  text: string;
+  item: InboxItem;
+  editing: boolean;
+  onEdit: () => void;
+  onSave: (text: string) => void;
+  onCancel: () => void;
+}) {
   const root = useStore(settings).vaultPath ?? "";
   const [first, ...rest] = text.split("\n");
   const body = rest.join("\n").trim();
+  if (editing)
+    return (
+      <div className="ibody iediting">
+        <WordsBox item={item} onSave={onSave} onCancel={onCancel} />
+        {item.kind === "action" && body && <Markdown content={body} path="" root={root} />}
+      </div>
+    );
   return (
     <div className="ibody selectable">
       <h1 className="h2 itext">
         <TaskText text={first.replace(/^[-*+]\s+\[.\]\s+/, "").replace(/\\([\\`*_{}[\]()#+\-.!&])/g, "$1")} />
+        <button
+          type="button"
+          className="ibtn iedit"
+          aria-label="Change its words"
+          title={`Change its words${item.kind === "task" ? "; its dates and tags stay" : ""} (E)`}
+          onClick={onEdit}
+        >
+          <Icon name="pencil" size={14} />
+        </button>
       </h1>
       {body && <Markdown content={body} path="" root={root} />}
     </div>
+  );
+}
+
+/** The open item's words, to change: kept on leaving the box or with ↩ (⌘↩ for a Scratchpad note, which
+ *  can have lines), Esc leaves them as they were. */
+function WordsBox({ item, onSave, onCancel }: { item: InboxItem; onSave: (text: string) => void; onCancel: () => void }) {
+  const [text, setText] = useState(() => startWords(item));
+  const box = useRef<HTMLTextAreaElement>(null);
+  const left = useRef(false);
+  useEffect(() => {
+    const el = box.current!;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, []);
+  useEffect(() => {
+    const el = box.current!;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + 2}px`;
+  }, [text]);
+  return (
+    <textarea
+      ref={box}
+      className="iwords"
+      rows={1}
+      aria-label="Its words"
+      title={
+        item.kind === "thought"
+          ? "Saved as you leave it (⌘↩); Esc leaves it as it was"
+          : "Saved as you leave it (↩); Esc leaves it as it was"
+      }
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() => !left.current && onSave(text)}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.nativeEvent.isComposing) return;
+        if (e.key === "Escape") {
+          left.current = true;
+          onCancel();
+        } else if (e.key === "Enter" && (item.kind !== "thought" || e.metaKey || e.ctrlKey)) {
+          e.preventDefault();
+          e.currentTarget.blur();
+        }
+      }}
+    />
   );
 }
 

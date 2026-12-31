@@ -13,7 +13,7 @@ import { useStore } from "../../src/store";
 import { hideSplash } from "../../src/splash";
 import { tasksFailed, useAllTasks, VIEWS } from "../../src/taskModel";
 import { Toasts } from "../../src/Toast";
-import { CaptureSheet } from "./CaptureSheet";
+import { CaptureSheet, draftShared } from "./CaptureSheet";
 import { labError } from "./lab";
 import { useMedia, WIDE, WIDER } from "./media";
 import { ClarifyPane, chosenItem, itemId } from "./Clarify";
@@ -23,6 +23,7 @@ import { InboxPage, ListPage, listName, ListsPage, TodayPage } from "./Lists";
 import { Note } from "./Note";
 import { SearchPage } from "./SearchPage";
 import { SyncButton, SyncSheet } from "./SyncSheet";
+import { followShared } from "./shared";
 import { TaskPane, TaskSheet } from "./TaskSheet";
 import { chosenTask, findChosen } from "./tasks";
 
@@ -66,6 +67,16 @@ export function App() {
   }
 
   // Beside the list goes whichever was opened last, a task or a note.
+  /** Counts what's been shared in, so a Capture sheet already open takes it too. */
+  const [given, setGiven] = useState(0);
+  useEffect(() => {
+    return followShared((text) => {
+      draftShared(text);
+      chosenTask.set(null);
+      setSheet("capture");
+      setGiven((n) => n + 1);
+    });
+  }, []);
   const all = useAllTasks();
   // The splash stays until there's something to show: the tasks, or why there are none.
   const failed = useStore(tasksFailed);
@@ -240,7 +251,7 @@ export function App() {
           </>
         )}
       </nav>
-      {sheet === "capture" && <CaptureSheet onClose={() => setSheet(null)} />}
+      {sheet === "capture" && <CaptureSheet key={given} onClose={() => setSheet(null)} />}
       {!wide && task && <TaskSheet t={task} onClose={() => chosenTask.set(null)} />}
       {sheet === "sync" && <SyncSheet onClose={() => setSheet(null)} />}
       <ImageViewerHost />

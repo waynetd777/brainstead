@@ -547,6 +547,18 @@ body {
     0 0 0 8px var(--ground);
 }
 
+/* In a sheet it's one of the fields. */
+.m-sheet .m-search,
+.m-taskpane .m-search {
+  position: static;
+  margin: 12px 0 4px;
+  box-shadow: none;
+}
+.m-sheet .m-search:focus-within,
+.m-taskpane .m-search:focus-within {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
 .m-search input {
   flex: 1;
   min-width: 0;

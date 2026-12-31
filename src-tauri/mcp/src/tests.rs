@@ -1119,7 +1119,7 @@ fn the_re_audits_tools_and_arguments_go_to_the_app() {
 
 /// clarify_inbox takes every choice the Inbox's buttons offer (tests/fixtures/inbox-choices.json,
 /// which the screen's choices are checked against), To Do among them, under the same names.
-/// Meeting note, Reply, Ask and Move are other tools'.
+/// Meeting note, Reply, Ask and Move are other tools', and reword is the pencil beside its words.
 #[test]
 fn clarify_inbox_takes_every_choice_the_inbox_offers() {
     let tool = tools().into_iter().find(|t| t["name"] == "clarify_inbox").unwrap();
@@ -1133,7 +1133,7 @@ fn clarify_inbox_takes_every_choice_the_inbox_offers() {
     for c in &offered {
         assert!(becomes.iter().any(|b| b == c), "clarify_inbox becomes {c}");
     }
-    for b in &becomes {
+    for b in becomes.iter().filter(|b| *b != "reword") {
         assert!(offered.contains(&b.as_str()), "the Inbox offers {b}");
     }
 }

@@ -108,12 +108,42 @@ class BrainsteadNativePlugin(private val activity: Activity) : Plugin(activity) 
   /** Held until its PDF is written. */
   private var printing: WebView? = null
 
+  /** Text another app shared, until the page takes it for its Capture sheet. */
+  private var shared: JSObject? = null
+
+  override fun onNewIntent(intent: Intent) = takeIn(intent)
+
+  private fun takeIn(intent: Intent?) {
+    if (intent?.action != Intent.ACTION_SEND) return
+    val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() ?: ""
+    val title = (intent.getStringExtra(Intent.EXTRA_SUBJECT) ?: intent.getStringExtra(Intent.EXTRA_TITLE)) ?: ""
+    // Taken once: not again when the app is opened from the recent ones, or made afresh.
+    val again = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+    activity.intent = Intent(Intent.ACTION_MAIN)
+    if (again || (text.isBlank() && title.isBlank())) return
+    shared = JSObject().put("title", title).put("text", text)
+    web?.post { web?.evaluateJavascript("window.dispatchEvent(new Event('brainstead-shared'))", null) }
+  }
+
+  @Command
+  fun sharedTake(invoke: Invoke) {
+    val list = JSArray()
+    shared?.let { list.put(it) }
+    shared = null
+    invoke.resolve(JSObject().put("list", list))
+  }
+
+  /** Nothing's kept here: what's taken is in the Capture sheet. */
+  @Command
+  fun sharedDone(invoke: Invoke) = invoke.resolve()
+
   override fun onPause() = lock.leaving()
 
   override fun onResume() = lock.back()
 
   override fun load(webView: WebView) {
     web = webView
+    takeIn(activity.intent)
     activity.runOnUiThread { lock.start(webView) }
     webView.addJavascriptInterface(insets, "BrainsteadInsets")
     ViewCompat.setOnApplyWindowInsetsListener(webView) { _, wi ->

@@ -23,7 +23,7 @@ export * from "../../../node_modules/@tauri-apps/api/core";
 
 export async function invoke<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
   // Plugins (the opener, events) and the app's own.
-  if (/^(plugin:|sync_|file_|lock_)/.test(cmd)) return call<T>(cmd, args);
+  if (/^(plugin:|sync_|file_|lock_|shared_)/.test(cmd)) return call<T>(cmd, args);
   // The desktop's settings aren't the phone's: a change to one is only kept in the page.
   if (cmd === "settings_write") return args.settings as T;
   const v = await call<T>("phone_call", { cmd, args });

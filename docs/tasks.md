@@ -48,6 +48,7 @@ The Inbox (⌘2) lists what you've captured but not decided: first the **Actions
 | `F` / `K` | File as reference in a note / keep a capture in Sources |
 | `M` | Move an action to another initiative (a transcript's `M` is its meeting note) |
 | `⌫` | Delete |
+| `E` | Change its words where it is (or the pencil beside them); not for a capture |
 
 The keys ignore typing that wasn't meant for the Inbox: a key in the second and a half after Brainstead comes back to the front, and keys pressed in quick succession, as when a password goes to the wrong window. Press the key again on its own.
 

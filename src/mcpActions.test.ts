@@ -251,6 +251,19 @@ describe("MCP actions", () => {
       old: ["- [ ] ring the venue"],
       new: ["- [ ] Ring the venue #context/calls"],
     });
+    // Reworded where it is, and still in the Inbox.
+    calls.length = 0;
+    answers.inbox_thought_block = (x) => `### ${String(x!.stamp)}\n${String(x!.text)}`;
+    expect(await run("inbox.clarify", { item: "thought:5", becomes: "reword", text: "Ask Lena\nand Maya" })).toMatch(/still in the Inbox/);
+    expect(submitted()[0].instruction).toEqual({
+      op: "lines",
+      at: 4,
+      old: ["### 2026-10-02 09:00", "Ask Lena about the beta"],
+      new: ["### 2026-10-02 09:00", "Ask Lena", "and Maya"],
+    });
+    await expect(
+      run("inbox.clarify", { item: "capture:sources/Email. Thread. Hi - 2026-10-02.md", becomes: "reword", text: "x" }),
+    ).rejects.toThrow(/can't be changed here/);
     // To a project: out of the To Do list and into the project, as one change.
     calls.length = 0;
     await run("inbox.clarify", { item: "thought:5", becomes: "next", project: "Orbit App launch" });

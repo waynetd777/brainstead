@@ -1131,6 +1131,8 @@ pub fn run() {
             gtd::project_set,
             gtd::projects_set_area,
             gtd::inbox_remove_thought,
+            gtd::inbox_rewrite,
+            gtd::inbox_thought_block,
             gtd::inbox_move_task,
             weekly::clarify_suggest,
             weekly::weekly_context,

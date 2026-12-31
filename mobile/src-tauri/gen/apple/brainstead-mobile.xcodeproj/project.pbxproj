@@ -18,12 +18,39 @@
 		D92301A6970570B3DB30C424 /* main.mm in Sources */ = {isa = PBXBuildFile; fileRef = 7692B598FC709E47B7816E68 /* main.mm */; };
 		E69535A2714664FBB34DBA0C /* libapp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B37366B615F58DA43EAAEF77 /* libapp.a */; };
 		E853766B28C64A0D92266E3B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0D998D912E346222DCCC5FC5 /* Assets.xcassets */; };
+		F4B1DFA7322EDA18A3A712C7 /* brainstead-share.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 078849103961F23F983EFFBF /* brainstead-share.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		F7F55031B5378C78B837DC52 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 229EDAED0E5E065F9334D958 /* UIKit.framework */; };
+		FD4E01077547FFC4BBF9FBCF /* ShareController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3BF96C58FB0C7E2F3AD8F82 /* ShareController.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		28D3E9E86E3F843069F05DC8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F72F21EE9BD0B255C71FCD85 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A3D3DCDDC6CDC857CD6A1AE3;
+			remoteInfo = "brainstead-share";
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		4466C27978BCAACC9A10F380 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				F4B1DFA7322EDA18A3A712C7 /* brainstead-share.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		00DD113076E76F85A1A356B3 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
 		0547969E3A15CBF85A75C7BF /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets; sourceTree = SOURCE_ROOT; };
+		078849103961F23F983EFFBF /* brainstead-share.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = "brainstead-share.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		08E2E630711B2B24D749FC2F /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
 		0D998D912E346222DCCC5FC5 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		229EDAED0E5E065F9334D958 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
@@ -31,6 +58,7 @@
 		5271BE3232FDD0E1F1E297E3 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		551055405D17753D6BF1F4D9 /* brainstead-mobile_iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "brainstead-mobile_iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		66AD711D30CE69B1FBFECBEC /* brainstead-mobile_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "brainstead-mobile_iOS.entitlements"; sourceTree = "<group>"; };
+		67E29B5D020C4A73732BA62F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		7692B598FC709E47B7816E68 /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
 		7F0742645F49B6F53D40605E /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
 		8328B82CDBC12C30B1E7CC9A /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
@@ -38,6 +66,8 @@
 		92B06B0689B525053875C649 /* bindings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bindings.h; sourceTree = "<group>"; };
 		95B0F2C37E57CA8B6A6B0037 /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
 		B37366B615F58DA43EAAEF77 /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
+		C3BF96C58FB0C7E2F3AD8F82 /* ShareController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareController.swift; sourceTree = "<group>"; };
+		C5803FD051CC6648FD299075 /* Share.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Share.entitlements; sourceTree = "<group>"; };
 		E925419E3AF7A7D9018C2319 /* main.rs */ = {isa = PBXFileReference; path = main.rs; sourceTree = "<group>"; };
 		F2ACCF5FE6589E8959552CBE /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
@@ -113,6 +143,7 @@
 			isa = PBXGroup;
 			children = (
 				551055405D17753D6BF1F4D9 /* brainstead-mobile_iOS.app */,
+				078849103961F23F983EFFBF /* brainstead-share.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -125,11 +156,22 @@
 				5271BE3232FDD0E1F1E297E3 /* LaunchScreen.storyboard */,
 				78970B53184414F210D496A1 /* brainstead-mobile_iOS */,
 				0D88122A4D210CF678AB81C7 /* Externals */,
+				D7AE73B3543644634C421640 /* Share */,
 				F4C431C171C184075219930A /* Sources */,
 				E9DD6F89B23961B16BF7A04F /* src */,
 				928AE7EC07EA9D94B86E524C /* Frameworks */,
 				BEF1C8126D693CAE6A15C9BD /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		D7AE73B3543644634C421640 /* Share */ = {
+			isa = PBXGroup;
+			children = (
+				67E29B5D020C4A73732BA62F /* Info.plist */,
+				C5803FD051CC6648FD299075 /* Share.entitlements */,
+				C3BF96C58FB0C7E2F3AD8F82 /* ShareController.swift */,
+			);
+			path = Share;
 			sourceTree = "<group>";
 		};
 		E9DD6F89B23961B16BF7A04F /* src */ = {
@@ -150,6 +192,20 @@
 			path = Sources;
 			sourceTree = "<group>";
 		};
+		"TEMP_2A34CD3B-B939-4475-9429-67009D73FFAD" /* x86_64 */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = x86_64;
+			sourceTree = "<group>";
+		};
+		"TEMP_C78C6F5F-C9D3-45DC-91E7-AA033BD09E97" /* arm64 */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = arm64;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -161,10 +217,12 @@
 				53A51946CB17A6406DC0C609 /* Sources */,
 				3BB8ADAF71528BA7EF503AB8 /* Resources */,
 				84CF922CC8E5B674E1EB58FB /* Frameworks */,
+				4466C27978BCAACC9A10F380 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				DE2052DDED8DF2256FB35E2E /* PBXTargetDependency */,
 			);
 			name = "brainstead-mobile_iOS";
 			packageProductDependencies = (
@@ -172,6 +230,23 @@
 			productName = "brainstead-mobile_iOS";
 			productReference = 551055405D17753D6BF1F4D9 /* brainstead-mobile_iOS.app */;
 			productType = "com.apple.product-type.application";
+		};
+		A3D3DCDDC6CDC857CD6A1AE3 /* brainstead-share */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2DACF5399C0C06B022757E9F /* Build configuration list for PBXNativeTarget "brainstead-share" */;
+			buildPhases = (
+				FC003AD0ABB57A1474DEE3A1 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "brainstead-share";
+			packageProductDependencies = (
+			);
+			productName = "brainstead-share";
+			productReference = 078849103961F23F983EFFBF /* brainstead-share.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -182,6 +257,10 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
+					A3D3DCDDC6CDC857CD6A1AE3 = {
+						DevelopmentTeam = "$(APPLE_DEVELOPMENT_TEAM)";
+						ProvisioningStyle = Automatic;
+					};
 				};
 			};
 			buildConfigurationList = 131E7C933F58ECE61D8CD9D0 /* Build configuration list for PBXProject "brainstead-mobile" */;
@@ -198,6 +277,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
+				A3D3DCDDC6CDC857CD6A1AE3 /* brainstead-share */,
 				1E6348D79F844DC24766F1DB /* brainstead-mobile_iOS */,
 			);
 		};
@@ -249,7 +329,23 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		FC003AD0ABB57A1474DEE3A1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FD4E01077547FFC4BBF9FBCF /* ShareController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		DE2052DDED8DF2256FB35E2E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A3D3DCDDC6CDC857CD6A1AE3 /* brainstead-share */;
+			targetProxy = 28D3E9E86E3F843069F05DC8 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		1257D2B58C96F150D03BC2F2 /* release */ = {
@@ -282,6 +378,30 @@
 				VALID_ARCHS = arm64;
 			};
 			name = release;
+		};
+		478120B1A1B2F2A319967B95 /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ARCHS = (
+					arm64,
+				);
+				CODE_SIGN_ENTITLEMENTS = Share/Share.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "$(APPLE_DEVELOPMENT_TEAM)";
+				INFOPLIST_FILE = Share/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.wayned.brainstead.mobile.share;
+				PRODUCT_NAME = BrainsteadShare;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = debug;
 		};
 		4F40FCCEBBAD5F73C9FFF785 /* release */ = {
 			isa = XCBuildConfiguration;
@@ -336,6 +456,30 @@
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
+			};
+			name = release;
+		};
+		690B3EDC5F48AB71F97F5300 /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ARCHS = (
+					arm64,
+				);
+				CODE_SIGN_ENTITLEMENTS = Share/Share.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "$(APPLE_DEVELOPMENT_TEAM)";
+				INFOPLIST_FILE = Share/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.wayned.brainstead.mobile.share;
+				PRODUCT_NAME = BrainsteadShare;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = release;
 		};
@@ -441,6 +585,15 @@
 			buildConfigurations = (
 				71CD4B186801A61A9CC7D752 /* debug */,
 				4F40FCCEBBAD5F73C9FFF785 /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+		2DACF5399C0C06B022757E9F /* Build configuration list for PBXNativeTarget "brainstead-share" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				478120B1A1B2F2A319967B95 /* debug */,
+				690B3EDC5F48AB71F97F5300 /* release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = debug;

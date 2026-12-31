@@ -508,6 +508,37 @@ pub async fn inbox_remove_thought(app: AppHandle, line: usize, text: String) -> 
     .await
 }
 
+/// A thought as it is in the Scratchpad after its words changed.
+#[derive(serde::Serialize)]
+pub struct Reworded {
+    line: usize,
+    block: String,
+    undo: String,
+}
+
+/// Changes a thought's words where it is, under its own heading: `line` and `expected` as
+/// `inbox_remove_thought` takes them. ⌘Z undoes it.
+#[tauri::command]
+pub async fn inbox_rewrite(app: AppHandle, line: usize, expected: String, text: String) -> Res<Reworded> {
+    writing(move || {
+        writable(&app.state::<AppState>())?;
+        let svc = app.state::<VaultService>();
+        let root = root(&svc)?;
+        let abs = root.join(inbox::SCRATCHPAD);
+        let (line, block, ch) = inbox::rewrite_block(&abs, line, &expected, &text)?;
+        let undo = push_files(&app, &root, "Changed a thought in the Scratchpad".into(), std::slice::from_ref(&ch));
+        written(&app, &[abs]);
+        Ok(Reworded { line, block, undo })
+    })
+    .await
+}
+
+/// What a thought's block would be with these words, for an assistant's change to it.
+#[tauri::command]
+pub fn inbox_thought_block(stamp: String, text: String) -> String {
+    inbox::thought_block(&stamp, &text)
+}
+
 /// Clarifies a To Do list task into a project: takes its line out of the To Do list and adds
 /// `new_line` at the end of the project's `## heading` (Next actions, Waiting for), both or neither.
 /// Returns where it is in the project.

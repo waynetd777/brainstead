@@ -22,7 +22,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::actions::{self, Action, Captured, Kind, Landing, Made, MadeProject, NewProject, Received, Waiting, What};
+use crate::actions::{self, Action, Captured, Filed, Kind, Landing, Made, MadeProject, NewProject, Received, Waiting, What};
 use crate::files::{inside, List};
 use crate::now_ms;
 
@@ -551,18 +551,49 @@ impl Phone {
                 let made = a.to.filter(|_| project.is_none()).map(|t| Made { path: t.path, line, line_text: t.line });
                 Ok(json!({ "from": a.from, "made": made, "project": project }))
             }
+            // Filed as reference: in the note at `path`, or a new one called `title`.
+            "inbox_file" => {
+                #[derive(Deserialize)]
+                struct A {
+                    from: Waiting,
+                    path: Option<String>,
+                    title: Option<String>,
+                    text: String,
+                }
+                let a: A = take(args)?;
+                let text = a.text.trim().to_string();
+                let to = match a.path {
+                    Some(path) => Filed { path, text, new: false },
+                    None => {
+                        // As the desktop names it (newReferenceNote, src/inboxActions.ts).
+                        let name = a.title.unwrap_or_default().replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "");
+                        let name = name.trim().trim_start_matches('.');
+                        if name.is_empty() {
+                            return Err(write_error(WriteError::Invalid("Give the new note a name.".into())));
+                        }
+                        Filed { path: format!("{name}.md"), text, new: true }
+                    }
+                };
+                let label = format!("Filed as reference: “{}”", task_name(to.text.lines().next().unwrap_or_default()));
+                self.act(label, What::File { from: a.from.clone(), to: to.clone() })?;
+                Ok(json!({ "from": a.from, "filed": to }))
+            }
             "inbox_unclarify" => {
                 #[derive(Deserialize)]
                 struct A {
                     from: Waiting,
                     made: Option<Made>,
                     project: Option<MadeProject>,
+                    filed: Option<Filed>,
                     text: String,
                     stamp: String,
                 }
                 let a: A = take(args)?;
                 let label = format!("Back in the Inbox: “{}”", task_name(a.text.lines().next().unwrap_or_default()));
-                self.act(label, What::Unclarify { from: a.from, made: a.made, project: a.project, text: a.text, stamp: a.stamp })?;
+                self.act(
+                    label,
+                    What::Unclarify { from: a.from, made: a.made, project: a.project, filed: a.filed, text: a.text, stamp: a.stamp },
+                )?;
                 Ok(Value::Null)
             }
             "capture" => {

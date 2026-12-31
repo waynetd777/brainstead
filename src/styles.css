@@ -7473,6 +7473,33 @@ select.sel {
   font-size: var(--fs-2xl);
   overflow-wrap: anywhere;
 }
+.itext .iedit {
+  width: 26px;
+  height: 26px;
+  margin-left: 6px;
+  vertical-align: -5px;
+  color: var(--ink3);
+}
+.itext .iedit:hover {
+  color: var(--ink);
+}
+.ibody.iediting {
+  width: 100%;
+}
+.iwords {
+  width: 100%;
+  box-sizing: border-box;
+  margin: -7px -11px;
+  padding: 6px 10px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-lg);
+  line-height: 1.45;
+  resize: none;
+}
 .ibody .prose {
   font-size: var(--fs-md);
   color: var(--ink2);

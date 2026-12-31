@@ -119,6 +119,11 @@
     "width": 1000
   },
   {
+    "name": "inbox-edit",
+    "screen": "inbox",
+    "inboxEdit": true
+  },
+  {
     "name": "inbox-narrow",
     "screen": "inbox",
     "window": [1000, 760],

@@ -10,7 +10,8 @@ import { captureDone } from "./gtd";
 import { isTranscriptPath, trashTranscript } from "./meetingFlow";
 import { isThread } from "./skills/Reply";
 import { sourceActions } from "./sourceActions";
-import { toggleTaskEdit } from "./taskModel";
+import { taskLabel } from "./md/TaskBlock";
+import { retitled, toggleTaskEdit } from "./taskModel";
 
 /** What an Inbox item can become, in the order its buttons show: the choices that make sense for
  *  its kind, the one it usually becomes first. A transcript is a meeting note (or kept, or
@@ -115,6 +116,41 @@ export const taskLink = (initiative: string, id: string) => `[[${initiative}#^${
 
 /** An action's line changed in place (done, dropped, made a task). */
 export const setAction = (i: InboxItem, change: ActionEdit) => api.initiativeActionSet(i.path, i.line, i.lineText, change);
+
+/** The words an item is edited by, here and on the phone (mobile/src/Clarify.tsx): a task's without
+ *  its dates and tags, which stay on its line. */
+export function startWords(i: InboxItem): string {
+  const words = taskLabel(i.text);
+  return i.kind === "task" && retitled(i.lineText, words, words) ? words : i.text.trim();
+}
+
+/** Words as the item keeps them: only a Scratchpad note has lines. */
+export const cleanWords = (i: InboxItem, text: string) => (i.kind === "thought" ? text.trim() : text.trim().replace(/\s*\n\s*/g, " "));
+
+/** A waiting task's line with its words changed, its dates and tags kept (`startWords`). */
+export function rewordedLine(i: InboxItem, words: string): string {
+  const line = retitled(i.lineText, startWords(i), words);
+  // Words that aren't on the line just once are the whole of it (startWords): all after its box.
+  return (
+    line ??
+    i.lineText.slice(0, i.lineText.length - i.lineText.trimStart().length) +
+      i.lineText.trimStart().replace(/^([-*+]\s+\[.\]\s+).*$/, (_, box) => box + words)
+  );
+}
+
+/** Changes an item's words where it is, leaving it in the Inbox; returns it as it is now, to act on.
+ *  Not a capture: that's a file. */
+export async function rewordItem(i: InboxItem, text: string): Promise<InboxItem> {
+  const words = cleanWords(i, text);
+  if (!words || words === startWords(i) || i.kind === "capture") return i;
+  let line: number;
+  if (i.kind === "thought") line = (await api.inboxRewrite(i.line, i.block ?? i.lineText, words)).line;
+  else if (i.kind === "action") line = (await setAction(i, { text: words })).line;
+  else line = (await api.taskReplace(i, [rewordedLine(i, words)], "Renamed")).line;
+  const now = (await api.inboxList()).find((x) => x.kind === i.kind && x.path === i.path && x.line === line);
+  if (!now) throw new Error("Its words were changed, but it isn't in the Inbox any more.");
+  return now;
+}
 
 export function doneNow(i: InboxItem): Promise<unknown> {
   if (i.kind === "action") return setAction(i, { status: "done" });

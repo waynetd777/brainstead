@@ -23,10 +23,13 @@ import {
   inboxItemKind,
   leadChoice,
   makeTask,
+  rewordedLine,
+  rewordItem,
   settleInboxItem,
   suggestKind,
 } from "./inboxActions";
 import table from "../tests/fixtures/inbox-choices.json";
+import references from "../tests/fixtures/reference-cases.json";
 
 const item = (lineText: string): InboxItem =>
   ({ kind: "task", path: "Me. To Do List.md", line: 4, lineText, text: lineText.replace(/^- \[ \] /, "") }) as InboxItem;
@@ -47,6 +50,34 @@ describe("Done now in the Inbox", () => {
     invoke.mockClear();
     await doneNow(item("- [ ] Call Sam"));
     expect(invoke.mock.calls[0][0]).toBe("task_toggle");
+  });
+});
+
+describe("changing an item's words in the Inbox", () => {
+  it("keeps a task's dates and tags, or changes all of it when its words can't be told apart", () => {
+    expect(rewordedLine(item("- [ ] Call Sam ⏫ 📅 2026-10-10"), "Ring Sam")).toBe("- [ ] Ring Sam ⏫ 📅 2026-10-10");
+    expect(rewordedLine(item("- [ ] Call Sam #calls about it"), "Ring Sam")).toBe("- [ ] Ring Sam");
+  });
+
+  it("changes a Scratchpad note in place, and gives it back as it is now", async () => {
+    const was = {
+      kind: "thought",
+      path: "Scratchpad.md",
+      line: 3,
+      lineText: "## 2026-10-03 09:15",
+      text: "Old",
+      block: "## 2026-10-03 09:15\n\nOld",
+    };
+    const now = { ...was, text: "New\nwords", block: "## 2026-10-03 09:15\n\nNew\nwords" };
+    invoke.mockReset();
+    invoke.mockImplementation(async (c) => (c === "inbox_list" ? [now] : { line: 3, block: now.block, undo: "Done" }));
+    expect(await rewordItem(was as InboxItem, " New\nwords ")).toEqual(now);
+    expect(invoke.mock.calls[0]).toEqual(["inbox_rewrite", { line: 3, expected: was.block, text: "New\nwords" }]);
+    invoke.mockClear();
+    expect(await rewordItem(was as InboxItem, "  ")).toBe(was);
+    expect(invoke).not.toHaveBeenCalled();
+    invoke.mockReset();
+    invoke.mockImplementation(async () => ({ line: 0, lineText: "", undo: "Done" }));
   });
 });
 
@@ -187,11 +218,8 @@ describe("a choice for several ticked items", () => {
 
 describe("filing as reference", () => {
   it("adds the bullet after a blank line and leaves the note's own ending alone", () => {
-    expect(withReference("# Note\n", "A fact")).toBe("# Note\n\n- A fact\n");
-    expect(withReference("# Note", "A fact")).toBe("# Note\n\n- A fact\n");
-    expect(withReference("# Note\n\n\n", "two\nlines")).toBe("# Note\n\n\n- two lines\n");
-    expect(withReference("# Note\r\n", "A fact")).toBe("# Note\r\n\r\n- A fact\r\n");
-    expect(withReference("", "A fact")).toBe("- A fact\n");
+    // The phone's are held to the same (with_reference, src-tauri/core/src/inbox.rs).
+    for (const c of references) expect(withReference(c.note, c.text)).toBe(c.becomes);
   });
 });
 

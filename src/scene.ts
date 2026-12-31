@@ -87,6 +87,7 @@ export interface Scene {
   weekprep?: boolean;
   /** For "inbox": a sample suggestion for the open item, as Suggest would make. */
   inboxSuggest?: boolean;
+  inboxEdit?: boolean;
   /** A task's menu open, by its `path:line` (the task list's key); `path:line|more`, `|add` or a field (`|due`, `|context`…) opens More…, the row's + or that chip's picker. */
   taskMenu?: string;
   /** A toast to show, with an Undo button. */
@@ -182,6 +183,8 @@ const sampleReply: Reply = {
 
 /** The Inbox scene's suggestion is on (`inboxSuggest`). */
 export const sceneInboxSuggest = new Store(false);
+/** The first Scratchpad note or task open in the Inbox, its words in their box. */
+export const sceneInboxEdit = new Store(false);
 
 /** The Inbox scene's suggestion, for the item `id`: the fixture's launch-date email, waited on. */
 export const sampleSuggestion = (id: string): ClarifySuggestion => ({
@@ -287,6 +290,7 @@ export function applyScene(sc: Scene) {
     runsNow.set(sampleRuns());
   }
   if (sc.inboxSuggest) sceneInboxSuggest.set(true);
+  if (sc.inboxEdit) sceneInboxEdit.set(true);
   if (sc.image) imageView.set({ url: convertFileSrc(vaultFile(settings.get().vaultPath ?? "", sc.image)), alt: sc.image });
   if (sc.chat) ask.set({ chats: [sc.chat === "tutorial" ? tutorialChat() : sampleChat()], active: "scene" });
   if (sc.replyDraft) sceneReply.set(sampleReply);

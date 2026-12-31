@@ -24,6 +24,41 @@ targetTemplates:
     settings:
       groups: [app]
 targets:
+  # Brainstead in the share sheet (Share/ShareController.swift).
+  brainstead-share:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Share
+    info:
+      path: Share/Info.plist
+      properties:
+        CFBundleDisplayName: Brainstead
+        CFBundleShortVersionString: 0.1.0
+        CFBundleVersion: "0.1.0"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsWebPageWithMaxCount: 1
+    entitlements:
+      path: Share/Share.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.wayned.brainstead.mobile]
+    settings:
+      base:
+        PRODUCT_NAME: BrainsteadShare
+        PRODUCT_BUNDLE_IDENTIFIER: com.wayned.brainstead.mobile.share
+        # The build is given it in the environment: it isn't kept here.
+        DEVELOPMENT_TEAM: $(APPLE_DEVELOPMENT_TEAM)
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ARCHS: [arm64]
+        APPLICATION_EXTENSION_API_ONLY: true
   brainstead-mobile_iOS:
     type: application
     platform: iOS
@@ -60,6 +95,9 @@ targets:
         CFBundleVersion: "0.1.0"
     entitlements:
       path: brainstead-mobile_iOS/brainstead-mobile_iOS.entitlements
+      properties:
+        # Where the share sheet's panel leaves what it was given.
+        com.apple.security.application-groups: [group.com.wayned.brainstead.mobile]
     scheme:
       environmentVariables:
         RUST_BACKTRACE: full
@@ -75,6 +113,7 @@ targets:
         EXCLUDED_ARCHS[sdk=iphoneos*]: x86_64
       groups: [app]
     dependencies:
+      - target: brainstead-share
       - framework: libapp.a
         embed: false
       - sdk: CoreGraphics.framework

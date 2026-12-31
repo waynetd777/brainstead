@@ -26,6 +26,17 @@ class PdfArgs: Decodable {
   let landscape: Bool
 }
 
+struct Shared: Codable {
+  let id: String?
+  let kind: String?
+  let text: String
+  let at: Int64?
+}
+
+class SharedDoneArgs: Decodable {
+  let id: String
+}
+
 struct LockState: Encodable {
   let on: Bool?
   let by: String?
@@ -243,6 +254,30 @@ class BrainsteadNativePlugin: Plugin {
   @objc public func tap(_ invoke: Invoke) {
     DispatchQueue.main.async { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
     invoke.resolve()
+  }
+
+  private var sharedDir: URL? {
+    FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.wayned.brainstead.mobile")?
+      .appendingPathComponent("shared", isDirectory: true)
+  }
+
+  /// What the share sheet's panel left (gen/apple/Share/ShareController.swift), oldest first. Each stays until `sharedDone`.
+  @objc public func sharedTake(_ invoke: Invoke) {
+    let files = sharedDir.flatMap { try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil) } ?? []
+    let list = files.filter { $0.pathExtension == "json" }
+      .compactMap { f in (try? Data(contentsOf: f)).flatMap { try? JSONDecoder().decode(Shared.self, from: $0) } }
+    invoke.resolve(["list": list.sorted { ($0.at ?? 0) < ($1.at ?? 0) }])
+  }
+
+  @objc public func sharedDone(_ invoke: Invoke) throws {
+    let id = try invoke.parseArgs(SharedDoneArgs.self).id
+    guard let id = UUID(uuidString: id), let dir = sharedDir else { return invoke.resolve() }
+    do {
+      try FileManager.default.removeItem(at: dir.appendingPathComponent("\(id.uuidString).json"))
+      invoke.resolve()
+    } catch {
+      invoke.reject(error.localizedDescription)
+    }
   }
 
   /// What's made in the folder after this is protected the same way.

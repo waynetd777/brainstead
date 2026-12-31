@@ -11,9 +11,18 @@ import { useEffect, useRef, useState } from "react";
 import { ActionEdit, api, InboxItem } from "../../src/api";
 import { Icon } from "../../src/icons";
 import { Clarified, taskLine } from "../../src/Inbox";
-import { actionTaskText, inboxChoices, inboxItemKind, inboxKey, setAction, taskWent } from "../../src/inboxActions";
-import { taskLabel } from "../../src/md/TaskBlock";
+import {
+  actionTaskText,
+  inboxChoices,
+  inboxItemKind,
+  inboxKey,
+  rewordedLine,
+  setAction,
+  startWords,
+  taskWent,
+} from "../../src/inboxActions";
 import { openDoc } from "../../src/nav";
+import { useSearch } from "../../src/Search";
 import { Store } from "../../src/store";
 import { reportEditError, retitled } from "../../src/taskModel";
 import { toast } from "../../src/Toast";
@@ -44,15 +53,11 @@ const CHECKBOX = /^\s*[-*+]\s+\[.\]\s+/;
 const DUE = /\s*📅\s*(\d{4}-\d{2}-\d{2})/u;
 const EFFORT = /\s*[[(]effort::\s*([^\])]*?)\s*[\])]/i;
 
-async function clarify(
-  i: InboxItem,
-  to: Landing | null,
-  said: string,
-  more: { change?: ActionEdit; project?: NewProject } = {},
-): Promise<boolean> {
+/** Sends one, with Undo on its toast. */
+async function decide(i: InboxItem, said: string, cmd: string, args: Record<string, unknown>): Promise<boolean> {
   const from = { kind: i.kind, path: i.path, line: i.line, expected: i.block ?? i.lineText };
   try {
-    const was = await invoke<object>("inbox_clarify", { from, to, label: said, ...more });
+    const was = await invoke<object>(cmd, { from, ...args });
     const undo = async () => {
       try {
         // A task's own line, so its dates and tags come back with it.
@@ -70,11 +75,8 @@ async function clarify(
   }
 }
 
-/** The words its box starts with: a task's without its dates and tags, which stay on its line. */
-function startWords(i: InboxItem): string {
-  const words = taskLabel(i.text);
-  return i.kind === "task" && retitled(i.lineText, words, words) ? words : i.text.trim();
-}
+const clarify = (i: InboxItem, to: Landing | null, said: string, more: { change?: ActionEdit; project?: NewProject } = {}) =>
+  decide(i, said, "inbox_clarify", { to, label: said, ...more });
 
 /** Keeps changed words where the item is. */
 async function saveWords(i: InboxItem, words: string) {
@@ -146,6 +148,77 @@ function ProjectForm({
   );
 }
 
+/** Where to file it: a note found by name or words, or a new one, as the desktop's File as reference. */
+function ReferenceForm({
+  busy,
+  onFile,
+  onBack,
+}: {
+  busy: boolean;
+  onFile: (to: { path: string } | { title: string }, name: string) => void;
+  onBack: () => void;
+}) {
+  const [q, setQ] = useState("");
+  const found = useSearch(q, ["note", "wiki"], 8);
+  const name = q.trim();
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        (document.activeElement as HTMLElement | null)?.blur();
+      }}
+    >
+      <h2 className="m-sheettitle">File as reference</h2>
+      <p className="m-hint">Adds it to the end of a note, or starts a new one.</p>
+      <div className="m-search">
+        <Icon name="search" size={18} />
+        <input
+          type="search"
+          autoFocus
+          aria-label="Find a note, or name a new one"
+          placeholder="Find a note, or name a new one"
+          enterKeyHint="search"
+          autoCorrect="off"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+      </div>
+      <ul className="m-rows">
+        {(name ? (found?.hits ?? []) : []).map((h) => (
+          <li key={h.file.path}>
+            <button
+              type="button"
+              className="m-hit"
+              disabled={busy}
+              title={`Add it at the end of ${h.file.title}`}
+              onClick={() => onFile({ path: h.file.path }, h.file.title)}
+            >
+              <b>{h.file.title}</b>
+              <small>{h.file.path}</small>
+            </button>
+          </li>
+        ))}
+        {name && (
+          <li>
+            <button
+              type="button"
+              className="m-hit"
+              disabled={busy}
+              title="Make a new note with this name, holding it"
+              onClick={() => onFile({ title: name }, name)}
+            >
+              <b>New note “{name}”</b>
+            </button>
+          </li>
+        )}
+      </ul>
+      <button type="button" className="m-link m-center" title="Go back without filing it" onClick={onBack}>
+        Back
+      </button>
+    </form>
+  );
+}
+
 function Choices({ i, onDone }: { i: InboxItem; onDone: () => void }) {
   const start = startWords(i);
   const wasDue = i.kind === "action" ? (i.action?.due ?? null) : (DUE.exec(i.text)?.[1] ?? null);
@@ -156,6 +229,7 @@ function Choices({ i, onDone }: { i: InboxItem; onDone: () => void }) {
   const [effort, setEffort] = useState(i.kind === "task" ? (EFFORT.exec(i.text)?.[1] ?? null) : null);
   const [picking, setPicking] = useState(false);
   const [making, setMaking] = useState(false);
+  const [filing, setFiling] = useState(false);
   const [busy, setBusy] = useState(false);
   // Only a Scratchpad note has lines.
   const words = i.kind === "thought" ? text.trim() : text.trim().replace(/\s*\n\s*/g, " ");
@@ -226,6 +300,18 @@ function Choices({ i, onDone }: { i: InboxItem; onDone: () => void }) {
   const waiting = () => make("Waiting for someone", "Waiting for", "waiting-for");
   const kind = inboxItemKind(i);
 
+  if (filing)
+    return (
+      <ReferenceForm
+        busy={busy}
+        onBack={() => setFiling(false)}
+        onFile={(to, name) => {
+          // A task's whole text, its dates with it, as the desktop files it.
+          const text = i.kind === "task" ? rewordedLine(i, words).replace(CHECKBOX, "") : words;
+          void run(() => decide(i, `Filed in ${name}`, "inbox_file", { ...to, text }));
+        }}
+      />
+    );
   if (making)
     return (
       <ProjectForm
@@ -344,16 +430,6 @@ function Choices({ i, onDone }: { i: InboxItem; onDone: () => void }) {
         <button
           type="button"
           className="m-chip"
-          disabled={!ready}
-          title="Park it on the Someday / maybe list"
-          onClick={() => void make("Moved to Someday / maybe", "Next actions", "someday-maybe")}
-        >
-          <Icon name="someday" size={15} />
-          Someday / maybe
-        </button>
-        <button
-          type="button"
-          className="m-chip"
           disabled={busy}
           title="It’s done, or takes two minutes: take it out of the Inbox"
           onClick={() => void isDone()}
@@ -361,6 +437,28 @@ function Choices({ i, onDone }: { i: InboxItem; onDone: () => void }) {
           <Icon name="check" size={15} />
           Done
         </button>
+        <button
+          type="button"
+          className="m-chip"
+          disabled={!ready}
+          title="Park it on the Someday / maybe list"
+          onClick={() => void make("Moved to Someday / maybe", "Next actions", "someday-maybe")}
+        >
+          <Icon name="someday" size={15} />
+          Someday / maybe
+        </button>
+        {can.includes("reference") && (
+          <button
+            type="button"
+            className="m-chip"
+            disabled={!ready}
+            title="Nothing to do, but worth keeping: add it to a note"
+            onClick={() => setFiling(true)}
+          >
+            <Icon name="note" size={15} />
+            File as reference
+          </button>
+        )}
         <button
           type="button"
           className="m-chip"

@@ -45,6 +45,11 @@ pub enum What {
         /// A project made from it first; a task then goes there.
         project: Option<NewProject>,
     },
+    /// An Inbox item filed as reference and taken out, both or neither.
+    File {
+        from: Waiting,
+        to: Filed,
+    },
     /// A task added to a note.
     Add {
         to: Landing,
@@ -54,6 +59,9 @@ pub enum What {
         from: Waiting,
         made: Option<Made>,
         project: Option<MadeProject>,
+        /// None too from a phone that couldn't file yet.
+        #[serde(default)]
+        filed: Option<Filed>,
         text: String,
         stamp: String,
     },
@@ -152,6 +160,14 @@ pub struct Landing {
     pub line: String,
 }
 
+/// Where an item is filed: at the end of a note as a bullet, or as a new note of its own.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Filed {
+    pub path: String,
+    pub text: String,
+    pub new: bool,
+}
+
 /// The task that was made.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -234,14 +250,47 @@ fn into_project(root: &Path, from: &Waiting, to: Option<&Landing>, p: &NewProjec
     done
 }
 
+fn file(root: &Path, from: &Waiting, to: &Filed) -> Result<(), WriteError> {
+    let abs = note(root, &to.path)?;
+    let made = if to.new {
+        let version = write::create_file(&abs, &new_note(to))?;
+        FileChange { path: abs, before: None, version }
+    } else {
+        inbox::file_in(&abs, &to.text)?
+    };
+    if let Err(e) = settle(root, from) {
+        write::restore_files(&[made])?;
+        return Err(e);
+    }
+    Ok(())
+}
+
+fn new_note(to: &Filed) -> String {
+    format!("{}\n", to.text)
+}
+
+/// Takes it out of where it was filed: a note made for it goes, unless it's been added to.
+fn unfile(root: &Path, f: &Filed) -> Result<(), WriteError> {
+    let abs = note(root, &f.path)?;
+    if f.new {
+        let version = write::version(new_note(f).as_bytes());
+        return write::restore_files(&[FileChange { path: abs, before: None, version }]);
+    }
+    inbox::unfile(&abs, &f.text).map(|_| ())
+}
+
 fn unclarify(
     root: &Path,
     from: &Waiting,
     made: Option<&Made>,
     project: Option<&MadeProject>,
+    filed: Option<&Filed>,
     text: &str,
     stamp: &str,
 ) -> Result<(), WriteError> {
+    if let Some(f) = filed {
+        unfile(root, f)?;
+    }
     if let Some(p) = project {
         write::restore_files(&[FileChange { path: note(root, &p.path)?, before: None, version: p.version.clone() }])?;
     }
@@ -313,9 +362,11 @@ impl Action {
                 let to = to.as_ref().filter(|_| new.is_none()).map(|t| t.path.clone());
                 std::iter::once(from.path.clone()).chain(to).chain(new).collect()
             }
-            What::Unclarify { from, made, project, .. } => std::iter::once(from.path.clone())
+            What::File { from, to } => vec![from.path.clone(), to.path.clone()],
+            What::Unclarify { from, made, project, filed, .. } => std::iter::once(from.path.clone())
                 .chain(made.iter().map(|m| m.path.clone()))
                 .chain(project.iter().map(|p| p.path.clone()))
+                .chain(filed.iter().map(|f| f.path.clone()))
                 .collect(),
         };
         out.dedup();
@@ -357,10 +408,11 @@ impl Action {
             What::Add { to } => land(root, to).map(|(i, _)| i),
             What::Clarify { from, to, project: None } => clarify(root, from, to.as_ref()),
             What::Clarify { from, to, project: Some(p) } => into_project(root, from, to.as_ref(), p),
-            What::Unclarify { from, made, project, text, stamp } => {
-                unclarify(root, from, made.as_ref(), project.as_ref(), text, stamp).map(|()| 0)
+            What::File { from, to } => file(root, from, to).map(|()| 0),
+            What::Unclarify { from, made, project, filed, text, stamp } => {
+                unclarify(root, from, made.as_ref(), project.as_ref(), filed.as_ref(), text, stamp).map(|()| 0)
             }
-            What::Rewrite { line, expected, text } => inbox::rewrite_block(&root.join(SCRATCHPAD), *line, expected, text).map(|(i, _)| i),
+            What::Rewrite { line, expected, text } => inbox::rewrite_block(&root.join(SCRATCHPAD), *line, expected, text).map(|(i, ..)| i),
             What::Line { path, line, expected, becomes } => {
                 write::edit_line(&note(root, path)?, *line, expected, |_| becomes.clone()).map(|(i, _)| i)
             }

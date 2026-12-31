@@ -1,0 +1,32 @@
+[
+  {
+    "note": "# Note\n",
+    "text": "A fact",
+    "becomes": "# Note\n\n- A fact\n"
+  },
+  {
+    "note": "# Note",
+    "text": "A fact",
+    "becomes": "# Note\n\n- A fact\n"
+  },
+  {
+    "note": "# Note\n\n\n",
+    "text": "two\nlines",
+    "becomes": "# Note\n\n\n- two lines\n"
+  },
+  {
+    "note": "# Note\n\n- One\n \n",
+    "text": "Two",
+    "becomes": "# Note\n\n- One\n \n- Two\n"
+  },
+  {
+    "note": "# Note\r\n",
+    "text": "A fact",
+    "becomes": "# Note\r\n\r\n- A fact\r\n"
+  },
+  {
+    "note": "",
+    "text": "A fact",
+    "becomes": "- A fact\n"
+  }
+]

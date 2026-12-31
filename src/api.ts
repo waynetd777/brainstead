@@ -1650,6 +1650,11 @@ export const api = {
   /** Renames an area on each of its projects (`areaProjects`), undone together. */
   projectsSetArea: (paths: string[], from: string, to: string) => invoke<string>("projects_set_area", { paths, from, to }),
   /** `block` is the item's block, checked before it's removed. */
+  /** A thought's words changed where it is; its line and block now. */
+  inboxRewrite: (line: number, expected: string, text: string) =>
+    invoke<{ line: number; block: string; undo: string }>("inbox_rewrite", { line, expected, text }),
+  /** What a thought's block would be with these words. */
+  inboxThoughtBlock: (stamp: string, text: string) => invoke<string>("inbox_thought_block", { stamp, text }),
   inboxRemoveThought: (line: number, text: string) => invoke<string | null>("inbox_remove_thought", { line, text }),
   skipSuggestions: () => invoke<{ suggestions: SkipSuggestion[]; chatNames: Record<string, string> }>("skip_suggestions"),
   skipSuggestionDismiss: (key: string) => invoke<void>("skip_suggestion_dismiss", { key }),

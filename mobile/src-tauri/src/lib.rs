@@ -379,6 +379,16 @@ async fn lock_tap(app: AppHandle) -> Res<()> {
     off(move || native(&app).tap()).await?
 }
 
+#[tauri::command]
+async fn shared_take(app: AppHandle) -> Res<Value> {
+    off(move || native(&app).shared_take().map(|l| json!(l))).await?
+}
+
+#[tauri::command]
+async fn shared_done(app: AppHandle, id: String) -> Res<()> {
+    off(move || native(&app).shared_done(&id)).await?
+}
+
 /// Locks the app when there are notes to protect, unless the user has said otherwise.
 fn lock_by_default(app: &AppHandle) {
     let n = native(app);
@@ -481,7 +491,9 @@ pub fn run() {
             file_save,
             lock_get,
             lock_set,
-            lock_tap
+            lock_tap,
+            shared_take,
+            shared_done
         ])
         .run(tauri::generate_context!())
         .expect("Brainstead couldn't start");

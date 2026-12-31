@@ -29,6 +29,12 @@ struct List {
 
 #[cfg(mobile)]
 #[derive(Deserialize)]
+struct SharedList {
+    list: Vec<Shared>,
+}
+
+#[cfg(mobile)]
+#[derive(Deserialize)]
 struct Text {
     value: Option<String>,
 }
@@ -105,6 +111,18 @@ impl<R: Runtime> Native<R> {
         self.run("lockSet", serde_json::json!({ "on": on, "ask": ask }))
     }
 
+    /// What's been shared from other apps and not yet taken.
+    pub fn shared_take(&self) -> Result<Vec<Shared>, String> {
+        self.run::<SharedList>("sharedTake", serde_json::json!({}))
+            .map(|l| l.list)
+    }
+
+    /// It's in the Inbox: not to be given again.
+    pub fn shared_done(&self, id: &str) -> Result<(), String> {
+        self.run::<serde_json::Value>("sharedDone", serde_json::json!({ "id": id }))
+            .map(|_| ())
+    }
+
     /// The small tap felt when something's done.
     pub fn tap(&self) -> Result<(), String> {
         self.run::<serde_json::Value>("tap", serde_json::json!({}))
@@ -116,6 +134,19 @@ impl<R: Runtime> Native<R> {
         self.run::<serde_json::Value>("protect", serde_json::json!({ "path": path }))
             .map(|_| ())
     }
+}
+
+/// Something shared from another app.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Shared {
+    pub text: String,
+    /// The page's or message's name, when that isn't in the text already.
+    pub title: Option<String>,
+    /// iOS only, where the share sheet's own panel asked: "task" or "thought", when, and what
+    /// `shared_done` takes.
+    pub kind: Option<String>,
+    pub at: Option<i64>,
+    pub id: Option<String>,
 }
 
 /// The app's lock.
@@ -172,6 +203,12 @@ impl<R: Runtime> Native<R> {
         Ok(Lock::default())
     }
     pub fn tap(&self) -> Result<(), String> {
+        Ok(())
+    }
+    pub fn shared_take(&self) -> Result<Vec<Shared>, String> {
+        Ok(Vec::new())
+    }
+    pub fn shared_done(&self, _id: &str) -> Result<(), String> {
         Ok(())
     }
     pub fn protect(&self, _path: &str) -> Result<(), String> {

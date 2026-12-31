@@ -31,6 +31,8 @@ Click an item, or move with `J` and `K` (or `↑` and `↓`), to open it. The ch
 - `F` **File as reference**: adds the text as a bullet at the end of a note, or makes a new note.
 - `⌫` **Delete**.
 
+To change an item's words without deciding on it, use the pencil beside them or `E`: the words become a box, saved when you click away or press `↩` (`⌘↩` for a Scratchpad note, which can have several lines), and `Esc` leaves them as they were. A task's dates and tags stay on its line, and an action changes on its initiative. A choice you click straight from the box uses the new words. A capture is a file, so it has no pencil.
+
 After each choice the next item opens, and a toast offers Undo. If an item can't be taken out of the Inbox, the task just made for it is taken back, so trying again doesn't make it twice.
 
 The keys ignore typing that wasn't meant for the Inbox: a key in the second and a half after Brainstead comes back to the front, and keys pressed in quick succession, as when a password goes to the wrong window. Press the key again on its own.

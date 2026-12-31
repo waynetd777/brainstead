@@ -219,8 +219,8 @@ fn find_block(all: &[(Block, String)], ls: &[String], line: usize, expected: &st
 }
 
 /// Changes a thought's words under its heading, found as `remove_block` finds it. Returns the
-/// block's line and its text now.
-pub fn rewrite_block(path: &Path, line: usize, expected: &str, text: &str) -> Result<(usize, String)> {
+/// block's line, its text now and the change, for undo.
+pub fn rewrite_block(path: &Path, line: usize, expected: &str, text: &str) -> Result<(usize, String, FileChange)> {
     if text.trim().is_empty() {
         return Err(WriteError::Invalid("A thought needs some words.".into()));
     }
@@ -233,12 +233,69 @@ pub fn rewrite_block(path: &Path, line: usize, expected: &str, text: &str) -> Re
     })?;
     let (mut ls, eol, trailing) = write::split_lines(&src);
     let (b, stamp) = find_block(&blocks(&src), &ls, line, &expected.replace("\r\n", "\n"))?;
-    // As Quick capture writes it, so a heading typed in it can't end it.
-    let (_, block) = write::with_thought("", text, &stamp);
-    let block = block.trim_end().to_string();
+    let block = thought_block(&stamp, text);
     ls.splice(b.start..=b.last, block.lines().map(str::to_string));
-    write::write_atomic(path, write::join_lines(&ls, &eol, trailing).as_bytes(), false)?;
-    Ok((b.start, block))
+    let now = write::join_lines(&ls, &eol, trailing);
+    write::write_atomic(path, now.as_bytes(), false)?;
+    Ok((b.start, block, FileChange { path: path.to_path_buf(), before: Some(src), version: write::version(now.as_bytes()) }))
+}
+
+/// A thought's block, as Quick capture writes it, so a heading typed in it can't end it.
+pub fn thought_block(stamp: &str, text: &str) -> String {
+    write::with_thought("", text, stamp).1.trim_end().to_string()
+}
+
+/// A note's text with an item filed at its end as a bullet, a blank line before it, as the desktop's
+/// File as reference writes it (`withReference`, src/inboxActions.ts: tests/fixtures/reference-cases.json
+/// holds both to the same).
+pub fn with_reference(note: &str, text: &str) -> String {
+    let eol = if note.contains("\r\n") { "\r\n" } else { "\n" };
+    let ended = note.is_empty() || note.ends_with('\n');
+    let last = note.strip_suffix('\n').map(|n| n.strip_suffix('\r').unwrap_or(n));
+    let blank =
+        note.trim().is_empty() || last.is_some_and(|n| n.rfind('\n').is_some_and(|i| n[i + 1..].chars().all(|c| c == ' ' || c == '\t')));
+    format!("{note}{}{}- {}{eol}", if ended { "" } else { eol }, if blank { "" } else { eol }, text.replace('\n', " "))
+}
+
+/// Files an item in a note that's there. Returns the change, to take back.
+pub fn file_in(path: &Path, text: &str) -> Result<FileChange> {
+    edit_note(path, |note| Ok(with_reference(note, text)))
+}
+
+/// Takes a filed item's bullet out again: the last one that reads so. The blank line put before it
+/// goes too when nothing has been added after it.
+pub fn unfile(path: &Path, text: &str) -> Result<FileChange> {
+    let bullet = format!("- {}", text.replace('\n', " "));
+    edit_note(path, |note| {
+        let (mut ls, eol, trailing) = write::split_lines(note);
+        let at = ls.iter().rposition(|l| *l == bullet);
+        let at = at.ok_or_else(|| WriteError::Stale("What was filed has changed in the note since, so it can't be undone.".into()))?;
+        let last = ls[at + 1..].iter().all(|l| l.is_empty());
+        ls.remove(at);
+        // Only when that gives back what filing it made this from.
+        if last && at > 0 && ls[at - 1].is_empty() {
+            let mut fewer = ls.clone();
+            fewer.remove(at - 1);
+            let was = write::join_lines(&fewer, &eol, trailing);
+            if with_reference(&was, text) == note {
+                return Ok(was);
+            }
+        }
+        Ok(write::join_lines(&ls, &eol, trailing))
+    })
+}
+
+fn edit_note(path: &Path, f: impl Fn(&str) -> Result<String>) -> Result<FileChange> {
+    let l = write::lock(path);
+    let _g = l.lock().unwrap();
+    write::check_conflict_copies(path)?;
+    let src = std::fs::read_to_string(path).map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => WriteError::NotFound("That note isn't there any more.".into()),
+        _ => write::io(e),
+    })?;
+    let now = f(&src)?;
+    write::write_atomic(path, now.as_bytes(), false)?;
+    Ok(FileChange { path: path.to_path_buf(), before: Some(src), version: write::version(now.as_bytes()) })
 }
 
 /// Removes one Scratchpad block: its heading, its body and the blank lines after it (the last
@@ -287,13 +344,41 @@ mod tests {
         let before = fs::read_to_string(&path).unwrap();
         let was = thoughts(&before).remove(0);
         let block = was.block.clone().unwrap();
-        let (line, now) = rewrite_block(&path, was.line, &block, "New words\n\n## 2026-01-01 00:00\nmore").unwrap();
+        let (line, now, _) = rewrite_block(&path, was.line, &block, "New words\n\n## 2026-01-01 00:00\nmore").unwrap();
         let after = thoughts(&fs::read_to_string(&path).unwrap());
         assert_eq!(after.len(), 2);
         assert_eq!((after[0].line, after[0].stamp.clone(), after[0].block.clone()), (line, was.stamp.clone(), Some(now.clone())));
         assert!(matches!(rewrite_block(&path, line, &block, "Late"), Err(WriteError::Stale(_))));
         rewrite_block(&path, line, &now, &was.text).unwrap();
         assert_eq!(fs::read_to_string(&path).unwrap(), before);
+    }
+
+    #[test]
+    fn files_an_item_at_the_end_of_a_note_and_takes_it_back() {
+        #[derive(serde::Deserialize)]
+        struct Case {
+            note: String,
+            text: String,
+            becomes: String,
+        }
+        let at = fixture().join("../reference-cases.json");
+        let cases: Vec<Case> = serde_json::from_str(&fs::read_to_string(at).unwrap()).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Note.md");
+        for c in cases {
+            fs::write(&path, &c.note).unwrap();
+            file_in(&path, &c.text).unwrap();
+            assert_eq!(fs::read_to_string(&path).unwrap(), c.becomes);
+            unfile(&path, &c.text).unwrap();
+            assert_eq!(fs::read_to_string(&path).unwrap().trim_end(), c.note.trim_end());
+            assert!(matches!(unfile(&path, &c.text), Err(WriteError::Stale(_))));
+        }
+        // Lines added after it stay.
+        fs::write(&path, "# Note\n").unwrap();
+        file_in(&path, "A fact").unwrap();
+        fs::write(&path, "# Note\n\n- A fact\n- Mine\n").unwrap();
+        unfile(&path, "A fact").unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "# Note\n\n- Mine\n");
     }
 
     #[test]

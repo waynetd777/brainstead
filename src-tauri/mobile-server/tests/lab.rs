@@ -375,6 +375,34 @@ fn a_new_project_takes_the_item_and_undo_takes_the_project() {
 }
 
 #[test]
+fn an_item_filed_as_reference_is_in_the_note_and_undo_takes_it_out() {
+    let f = fixture();
+    let mut lab = f.open();
+    let i = thought(&mut lab);
+    let path = "Project. Garden.md";
+    let before = f.desktop(path);
+    let done = lab.call("inbox_file", json!({ "from": from(&i), "path": path, "text": "Two\nlines" })).unwrap();
+    assert!(f.desktop(path).ends_with("\n- Two lines\n"));
+    assert_eq!(f.desktop(path), f.phone(path));
+    assert_ne!(thought(&mut lab)["block"], i["block"]);
+    unclarify(&mut lab, &i, done);
+    assert_eq!(f.desktop(path), before);
+    assert_eq!(thought(&mut lab)["text"], i["text"]);
+    // A new note; a name that's taken, or is no name, changes nothing.
+    let i = thought(&mut lab);
+    let done = lab.call("inbox_file", json!({ "from": from(&i), "title": "Door: codes", "text": "Two\nlines" })).unwrap();
+    assert_eq!(f.desktop("Door codes.md"), "Two\nlines\n");
+    unclarify(&mut lab, &i, done);
+    assert!(!sides(&f.data).0.join("Door codes.md").exists() && !sides(&f.data).1.join("Door codes.md").exists());
+    let i = thought(&mut lab);
+    for title in ["Project. Garden", " / "] {
+        assert!(lab.call("inbox_file", json!({ "from": from(&i), "title": title, "text": "x" })).is_err());
+    }
+    assert_eq!(f.desktop(path), before);
+    assert_eq!(thought(&mut lab)["block"], i["block"]);
+}
+
+#[test]
 fn an_initiatives_action_is_marked_on_its_page() {
     let f = fixture();
     let page = "wiki/initiatives/Orbit App.md";

@@ -79,12 +79,15 @@ import { bandOf, inboxRows, taskLine, unclarified } from "./Inbox";
 import {
   actionTaskText,
   appendAsReference,
+  cleanWords,
   doneNow,
   inboxChoices,
   inboxKey,
   makeTask,
   newReferenceNote,
+  rewordedLine,
   settleInboxItem,
+  startWords,
   suggestKind,
   taskWent,
   trashCapture,
@@ -828,6 +831,28 @@ async function listInbox(a: Args): Promise<Listing> {
   return { ...out, text: [...note, head, ...lines].join("\n") };
 }
 
+/** The Inbox's pencil: an item's words changed where it is (rewordItem), as a change. */
+async function reword(i: InboxItem, a: Args, r: McpRequest): Promise<string> {
+  if (i.kind === "capture") throw new Error("A capture is a file in Sources: its words can't be changed here.");
+  const words = cleanWords(i, str(a, "text") ?? "");
+  if (!words) throw new Error("To reword an item, give text: what it should say.");
+  if (words === startWords(i)) return "It says that already; nothing changed.";
+  const next =
+    i.kind === "thought"
+      ? (await api.inboxThoughtBlock(i.stamp ?? "", words)).split("\n")
+      : [i.kind === "action" ? await api.initiativeActionLine(i.lineText, { text: words }) : rewordedLine(i, words)];
+  const o = await submitAll([
+    sub(a, r, i.path, i.kind === "task" ? "task" : "edit", `Reword “${i.text.replace(/\s+/g, " ").trim().slice(0, 60)}”`, {
+      op: "lines",
+      at: i.line,
+      old: itemLines(i),
+      new: next,
+    }),
+  ]);
+  told(o.applied ? `reworded “${i.text.slice(0, 60)}” in the Inbox` : "held a change to an Inbox item for you in Changes");
+  return o.applied ? `Reworded; it's still in the Inbox to clarify. ${o.message}` : o.message;
+}
+
 async function clarify(a: Args, r: McpRequest): Promise<string> {
   const key = str(a, "item") ?? "";
   const items = (await api.inboxList()).filter(unclarified);
@@ -836,6 +861,7 @@ async function clarify(a: Args, r: McpRequest): Promise<string> {
   // The choices the Inbox offers this kind of item (inboxChoices); meeting and reply are other tools'.
   const may = inboxChoices(i);
   const becomes = str(a, "becomes") ?? "";
+  if (becomes === "reword") return reword(i, a, r);
   if (!may.includes(becomes) || ["meeting", "reply", "ask", "move"].includes(becomes)) {
     const own = may
       .filter((b) => b === "meeting" || b === "reply" || b === "move")

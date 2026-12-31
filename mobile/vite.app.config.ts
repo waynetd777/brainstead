@@ -24,6 +24,7 @@ export default defineConfig({
       { find: /^\.\/frame$/, replacement: here("./src/native/frame.ts") },
       { find: /^\.\/files$/, replacement: here("./src/native/files.ts") },
       { find: /^\.\/lock$/, replacement: here("./src/native/lock.ts") },
+      { find: /^\.\/shared$/, replacement: here("./src/native/shared.ts") },
       { find: /^\.\/link$/, replacement: here("./src/native/link.ts") },
       // What a phone has no use for: windows, file dialogs, folders.
       {

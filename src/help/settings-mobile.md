@@ -29,6 +29,12 @@ Everything sent is encrypted with a key that only the two devices have, agreed w
 
 Pairing also locks Brainstead there: it asks for Face ID, a fingerprint or the device's passcode when it's opened, or come back to after a minute away. Turn that off with **Lock Brainstead** in its sync panel. A device with no passcode of its own can't be locked this way.
 
+## Add from another app
+Share a link or some text from any app and choose **Brainstead**. On an iPhone or iPad a small panel asks whether it's a task or a thought; it goes into the Inbox when you next open Brainstead there. On Android it opens Brainstead's Capture with the words filled in. A link is named after its page.
+
+## Clear the Inbox
+A task or thought in the Inbox has the same choices as on this computer, **File as reference** among them: it's added to the end of a note you pick, or starts a new one. Its words can be changed there too. Emails, chats and other captures wait for this computer.
+
 ## Share a note
 Open a note on the phone and tap the share button. **PDF** has the same looks as here, portrait or landscape, with narrow margins; **Markdown** is the note's own file, without its pictures. On Android, **Save to this device** puts the file in Downloads; on an iPhone or iPad, use **Share**, then **Save to Files**.
 
