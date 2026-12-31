@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, type MobileSync } from "./api";
 import { LearnMore } from "./help/HelpDrawer";
 import { Icon } from "./icons";
+import { isWindows } from "./platform";
 import { settings, useStore } from "./store";
 import { toast } from "./Toast";
 import { ago, Switch } from "./ui";
@@ -46,6 +47,11 @@ function Code({ s, act }: { s: MobileSync; act: Act }) {
         It works for another {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}. If the phone can’t find this computer, its
         address is {s.address}.
       </p>
+      {isWindows && (
+        <p className="faint">
+          If Windows asks about Brainstead and its firewall, tick both private and public networks and click <b>Allow access</b>.
+        </p>
+      )}
       <button type="button" className="btn sm" title="Put the code away without pairing" onClick={() => act(api.mobileSyncCancel())}>
         Cancel
       </button>

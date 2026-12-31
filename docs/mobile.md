@@ -11,6 +11,7 @@ The **?** at the top of each screen shows this same guide in the app (`mobile/sr
 
 - Open Brainstead on the computer, then open its **Settings › Mobile sync**.
 - Turn on **Sync with phones and tablets** and press **Pair a phone or tablet**. A code shows for two minutes.
+- On Windows, an alert asks about Brainstead the first time. Tick both private and public networks, then **Allow access**.
 - In Brainstead on your phone or tablet, tap **Find my computer**, choose it and type the code.
 - Keep Brainstead open until the first copy is done.
 - Not in the list? Tap **It isn’t here** and type the address shown under the code.
@@ -62,6 +63,7 @@ The **?** at the top of each screen shows this same guide in the app (`mobile/sr
 - What you do offline is kept, and goes across when you’re back.
 - If the computer changed something first, its version stays and Brainstead tells you.
 - Can’t find the computer? Tap the sync button, then **Can’t find it? Enter its address**. To see it, open Brainstead on the computer, then its **Settings › Mobile sync**.
+- On Windows, the firewall may be blocking it. In the Start menu, search for **Allow an app through Windows Firewall**, and tick **Brainstead** for private and public networks.
 - Some work and guest networks keep devices apart. Try your phone’s hotspot.
 
 ## Privacy

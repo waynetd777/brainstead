@@ -36,7 +36,7 @@
     "url": "https://brainstead.davies.co.za/",
     "description": "An app for macOS and Windows, with a companion for iPhone, iPad and Android, for Getting Things Done, notes and an LLM wiki written from your sources, over a folder of plain markdown.",
     "applicationCategory": "ProductivityApplication",
-    "operatingSystem": "macOS 14 or later (Apple silicon), Windows 10 or later (64-bit), Android 9 or later",
+    "operatingSystem": "macOS 14 or later (Apple silicon), Windows 10 or later (64-bit), iOS and iPadOS 16 or later, Android 9 or later",
     "downloadUrl": ["https://github.com/waynetd777/brainstead/releases/latest/download/Brainstead.dmg", "https://github.com/waynetd777/brainstead/releases/latest/download/Brainstead_x64-setup.exe"],
     "image": "https://brainstead.davies.co.za/img/og.png",
     "screenshot": "https://brainstead.davies.co.za/img/today-light.webp",
@@ -219,7 +219,7 @@
   <!-- Phone and tablet -->
   <section id="mobile" class="feature center">
     <h2 class="reveal">Your vault,<br><span class="accent">in your pocket.</span></h2>
-    <p class="lede reveal">Brainstead for Android, and soon for iPhone and iPad. Capture a thought, clear the Inbox, tick off tasks and read your notes anywhere, with or without a connection.</p>
+    <p class="lede reveal">Brainstead for iPhone, iPad and Android. Capture a thought, clear the Inbox, tick off tasks and read your notes anywhere, with or without a connection.</p>
     <div class="devices reveal">
       <img class="device tablet" src="img/tablet-tasks-light.webp" alt="The task lists on a tablet" width="1920" height="1200" loading="lazy">
       <img class="device phone" src="img/phone-today-light.webp" alt="Today on a phone" width="720" height="1600" loading="lazy">
@@ -370,7 +370,7 @@
       </details>
       <details class="reveal">
         <summary>Is there a phone app?</summary>
-        <p>Yes, for Android now, with iPhone and iPad coming soon. It's a companion to Brainstead on your computer: it keeps a copy of your notes and syncs with the computer whenever both are open on the same network. Writing in notes, ingesting and Ask stay on the computer.</p>
+        <p>Yes, for iPhone, iPad and Android. It's a companion to Brainstead on your computer: it keeps a copy of your notes and syncs with the computer whenever both are open on the same network. Writing in notes, ingesting and Ask stay on the computer.</p>
       </details>
       <details class="reveal">
         <summary>Is it free? Does it run on Windows?</summary>
@@ -441,10 +441,11 @@
     <div class="cta reveal">
       <a class="btn" href="https://github.com/waynetd777/brainstead/releases/latest/download/Brainstead.dmg">Download for Mac</a>
       <a class="btn" href="https://github.com/waynetd777/brainstead/releases/latest/download/Brainstead_x64-setup.exe">Download for Windows</a>
+      <a class="btn" href="https://testflight.apple.com/join/bppNX3XK">Get it for iPhone and iPad</a>
       <a class="btn" href="https://github.com/waynetd777/brainstead/releases/download/android/Brainstead.apk">Download for Android</a>
       <a class="link" href="https://github.com/waynetd777/brainstead">View on GitHub <span aria-hidden="true">›</span></a>
     </div>
-    <p class="fine reveal">Mac: Apple silicon (M1 or later), macOS 14 or later. Windows: 10 or 11, 64-bit. iPhone and iPad: coming soon. Android: 9 or later. The phone and tablet app needs Brainstead on a computer to sync with.</p>
+    <p class="fine reveal">Mac: Apple silicon (M1 or later), macOS 14 or later. Windows: 10 or 11, 64-bit. iPhone and iPad: iOS or iPadOS 16 or later. Android: 9 or later. The phone and tablet app needs Brainstead on a computer to sync with.</p>
     <h3 class="install-os reveal">On a Mac</h3>
     <ol class="install reveal">
       <li>Open the disk image and drag Brainstead onto Applications.</li>
@@ -458,12 +459,17 @@
       <li>It updates itself, as on a Mac. Its icon is in the notification area, under the ^ by the clock if Windows hides it.</li>
     </ol>
     <h3 class="install-os reveal">On an iPhone or iPad</h3>
-    <p class="fine reveal">Coming soon, through Apple's TestFlight.</p>
+    <ol class="install reveal">
+      <li>Install Apple's free <a href="https://apps.apple.com/app/testflight/id899247664">TestFlight</a> app.</li>
+      <li>Open <a href="https://testflight.apple.com/join/bppNX3XK">the Brainstead link</a> on your iPhone or iPad, and tap Accept, then Install. TestFlight keeps it up to date.</li>
+      <li>Open Brainstead on your computer, then open its Settings › Mobile sync. Turn on Sync with phones and tablets, and press Pair a phone or tablet. On Windows, tick both networks and click Allow access when its firewall asks.</li>
+      <li>Open Brainstead on your iPhone or iPad, tap Find my computer, choose it and type the code.</li>
+    </ol>
     <h3 class="install-os reveal">On an Android phone or tablet</h3>
     <ol class="install reveal">
       <li>Pause Play Protect, which blocks apps from outside the Play Store: in the Play Store, tap your profile picture, the settings cog, Play Protect, then Pause. Turn it back on afterwards.</li>
       <li>Download Brainstead on the phone or tablet and open it. Allow your browser to install apps when Android asks, then tap Install.</li>
-      <li>Open Brainstead on your computer, then open its Settings › Mobile sync. Turn on Sync with phones and tablets, and press Pair a phone or tablet.</li>
+      <li>Open Brainstead on your computer, then open its Settings › Mobile sync. Turn on Sync with phones and tablets, and press Pair a phone or tablet. On Windows, tick both networks and click Allow access when its firewall asks.</li>
       <li>Open Brainstead on your phone or tablet, tap Find my computer, choose it and type the code.</li>
     </ol>
     <p class="next-step reveal">Installed? <a href="tutorials/beginner.html">Start with Your first hour <span aria-hidden="true">›</span></a></p>

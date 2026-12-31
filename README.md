@@ -28,7 +28,7 @@ For Windows 10 or 11 (64-bit). WebView2, which it runs in, is already part of bo
 
 ### iPhone and iPad
 
-Coming soon, through Apple's TestFlight, for iOS or iPadOS 16 or later.
+For iOS or iPadOS 16 or later. It syncs with Brainstead on your computer, so install that first. Install Apple's free [TestFlight](https://apps.apple.com/app/testflight/id899247664) app, then open [the Brainstead TestFlight link](https://testflight.apple.com/join/bppNX3XK) on your iPhone or iPad and tap **Accept** and **Install**.
 
 ### Android
 
@@ -52,7 +52,7 @@ Brainstead checks for a new version once a day and offers to install it, on a Ma
 - **Teams, Outlook and Slack, captured for you (macOS and Windows).** Capture what's open with the Chrome extensions, or turn on the sync to read your own chats, meeting transcripts, Inbox mail and calendar into `sources/` on their own. It uses your open Teams tab's sign-in, reads only and uses no Microsoft Graph. It keeps itself signed in: the extensions reload a background tab just before a token runs out, a token turned down for a moment is tried again at the next sync, and the top-bar dot and notifications speak only of a problem that has lasted. [Sync](docs/wiki.md#sync) Slack syncs the same way, while Slack is open in a browser tab. Sync now, Fetch again and an assistant's pull of a topic run in the background, so a long back-fill never times an assistant out: it follows the run with `run_status`.
 - **Ask.** Chat with your assistant (Claude Code, Codex, Copilot, Antigravity, or Ollama's local models) about your vault, or let it drive Brainstead from a terminal. It can do almost anything you can do in the app. It can add images for the notes it writes, too. You pick the model, and how much effort each assistant puts in (for each chat and background job, too), or leave that to it. Every change is listed in Changes, where you can revert it, and so is every move to the Trash, yours included. [Ask and assistants](docs/ask.md)
 - **Tools.** Draft reply drafts an answer to an email or Teams thread and can leave it in Outlook or Teams, unsent, for you to send. Meeting notes turns a Teams transcript into a meeting note. Compare checks a document against the policy it must follow (Doc check), or compares any two documents. [Meeting notes and the other tools](docs/wiki.md#meeting-notes-and-the-other-tools)
-- **On your phone and tablet.** A companion for Android, and soon for iPhone and iPad: capture, clear the Inbox, work through tasks and projects, search, read and share. It works offline and syncs with your computer over your own network, encrypted, with no account and no server. [On your phone and tablet](docs/mobile.md)
+- **On your phone and tablet.** A companion for iPhone, iPad and Android: capture, clear the Inbox, work through tasks and projects, search, read and share. It works offline and syncs with your computer over your own network, encrypted, with no account and no server. [On your phone and tablet](docs/mobile.md)
 - **Day to day.** A menu-bar icon (a system tray icon on Windows), a daily brief of what changed, what's due and who to chase (paused while you're away), scheduled daily and weekly summaries, a daily check of the wiki, and help on every screen (`?`). [Day to day](docs/day-to-day.md)
 
 [Features](docs/features.md) has the first run, the window and the keys.

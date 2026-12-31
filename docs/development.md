@@ -222,7 +222,7 @@ They have the desktop's version number: `tools/bump_version.py` writes it to `mo
 - **Android:** `make android-release` builds and signs `mobile/src-tauri/target/android/Brainstead.apk`; `make android-publish` uploads it to the GitHub release tagged `android`, which the README and the website link to and which is never marked latest. The key is `~/.tauri/brainstead-android-release.jks` and its password the keychain item `brainstead-android-keystore`. Keep both backed up: an update signed with another key won't install over the app. A device with an `android-device` build has to unpair and uninstall it first, because that's signed with the debug key.
 - **iPhone and iPad:** `make ios-store` makes the App Store build and uploads nothing; `make ios-testflight` makes it and uploads it to TestFlight, with an App Store Connect API key (the `.p8` in `~/.appstoreconnect/private_keys`, its ids in the keychain items `asc-key-id` and `asc-issuer-id`). Apple reviews the first build for outside testers, which takes about a day. App Store Connect needs an app record for `com.wayned.brainstead.mobile`; the share panel's id is `com.wayned.brainstead.mobile.share`.
 
-Until Apple approves the first outside build, the README and `site/index.html` say "Coming soon" for iPhone and iPad; the public TestFlight link and the install steps go there (the sibling apps' READMEs have the wording).
+Testers join through the external group "Public", whose link (https://testflight.apple.com/join/bppNX3XK) the README and `site/index.html` give. It lets people in once Apple has approved a build. A build lasts 90 days.
 
 ## The product page
 
