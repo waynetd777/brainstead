@@ -18,7 +18,7 @@ import { FileMenu, useFileMenu } from "./FileMenu";
 import { Icon } from "./icons";
 import { lineText } from "./md/highlight";
 import { headingSlug } from "./md/plugins";
-import { Markdown } from "./md/Markdown";
+import { drawWhole, Markdown } from "./md/Markdown";
 import { MoveAction } from "./MoveAction";
 import { nav, openDoc, place, setLeaveGuard } from "./nav";
 import { bodyStartsWithH1, DOC_ACCENTS, DOC_STYLES, useDocLook } from "./docLook";
@@ -402,6 +402,7 @@ export function DocScreen() {
       () => {
         const el = readEl.current;
         if (!el) return;
+        drawWhole();
         const blocks = speechBlocks(el);
         if (!blocks.length) return toast("There's nothing to read in this note.");
         speechRef.current = blocks;
@@ -869,6 +870,8 @@ export function DocScreen() {
                       path={s.path}
                       root={doc.root}
                       q={here.q}
+                      // All at once when there's a place in it to go to, or words to find.
+                      gradual={!here.anchor && !here.lines?.length && !here.q && !finding}
                       onTick={canEdit ? tick : undefined}
                       cites={isWiki ? cites.listed : undefined}
                       onCites={(order) => setCites((c) => ({ listed: c.listed, order }))}

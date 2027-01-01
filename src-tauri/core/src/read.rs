@@ -89,6 +89,16 @@ impl Index {
         rows.collect::<std::result::Result<_, _>>().map_err(e)
     }
 
+    /// The `n` notes and pages changed last, newest first: markdown, without the templates.
+    pub fn recent(&self, n: usize) -> Result<Vec<FileSummary>> {
+        let sql = format!(
+            "SELECT {SUMMARY_COLS} FROM files f WHERE f.layer <> 'template' AND lower(f.path) LIKE '%.md' ORDER BY f.mtime DESC, f.path LIMIT ?1"
+        );
+        let mut st = self.conn().prepare(&sql).map_err(e)?;
+        let rows = st.query_map([n as i64], summary).map_err(e)?;
+        rows.collect::<std::result::Result<_, _>>().map_err(e)
+    }
+
     pub fn summary(&self, path: &str) -> Result<Option<FileSummary>> {
         let sql = format!("SELECT {SUMMARY_COLS} FROM files f WHERE f.path = ?1");
         self.conn().query_row(&sql, [path], summary).optional().map_err(e)
@@ -210,6 +220,15 @@ mod tests {
         let mut ix = Index::open_in_memory().unwrap();
         ix.sync(&v).unwrap();
         ix
+    }
+
+    #[test]
+    fn lists_what_changed_last() {
+        let ix = ix();
+        let mut all: Vec<_> = ix.list(None).unwrap().into_iter().filter(|f| f.layer != "template" && f.path.ends_with(".md")).collect();
+        all.sort_by(|a, b| b.mtime.cmp(&a.mtime).then_with(|| a.path.cmp(&b.path)));
+        let paths = |v: &[FileSummary]| v.iter().map(|f| f.path.clone()).collect::<Vec<_>>();
+        assert_eq!(paths(&ix.recent(5).unwrap()), paths(&all[..5]));
     }
 
     #[test]

@@ -8,6 +8,7 @@
 import { withDraftHandedOver } from "../drafts";
 import { useEffect, useState } from "react";
 import { save } from "@tauri-apps/plugin-dialog";
+import { drawWhole } from "../md/Markdown";
 import { splitTablesForPrint } from "./printTables";
 import { api, EditError } from "../api";
 import { nav, place } from "../nav";
@@ -37,6 +38,7 @@ export function richOf(el: HTMLElement): { html: string; text: string } {
 /** Copies a rendered document (the read view's element). Rust inlines its vault images. */
 export async function copyRich(el: HTMLElement): Promise<void> {
   if (!features.get().richCopy) return toast("Copying as rich text isn't available on this computer", undefined, "bad");
+  drawWhole();
   const { html, text } = richOf(el);
   try {
     await api.copyRich(html, text);
@@ -72,6 +74,7 @@ const cssString = (s: string) => `"${s.replace(/[\\"]/g, "\\$&").replace(/\n/g, 
 /** Prints the window's document (its print styles) to a PDF at `dest`, as Export PDF does; throws
  *  when it fails. `replace` false refuses a file already there (the save dialog has asked). */
 export async function printPdf(title: string, dest: string, replace = true): Promise<void> {
+  drawWhole();
   // Long tables repeat their header on each page (WebKit's print doesn't): split for the print,
   // put back after. WebView2's Chromium repeats it itself, and draws the footer from the page's
   // print style, where the Mac stamps it on afterwards.

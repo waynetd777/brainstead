@@ -13,8 +13,12 @@ import { useVaultVersion } from "../../src/state";
 import { say } from "./channel";
 import { FindInNote } from "./FindInNote";
 import { said } from "./lab";
+import { Loading } from "./Loading";
 import { ShareSheet } from "./Share";
 import { tick } from "./tasks";
+
+/** How many of the notes that link here are listed at first. */
+const LINKS = 20;
 
 /** A note to read. Its tasks can be ticked; nothing else about it changes here. */
 export function Note({ at, back }: { at: Place; back: boolean }) {
@@ -26,6 +30,8 @@ export function Note({ at, back }: { at: Place; back: boolean }) {
   /** The note being searched: another one opened closes the bar. */
   const [finding, setFinding] = useState<string | null>(null);
   const [sharing, setSharing] = useState<string | null>(null);
+  /** The note whose whole Linked from list is asked for. */
+  const [allLinks, setAllLinks] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
     api
@@ -43,6 +49,7 @@ export function Note({ at, back }: { at: Place; back: boolean }) {
   const shown = doc?.meta.summary.path === path ? doc : null;
   const title = shown?.meta.summary.title ?? path.split("/").pop()!.replace(/\.md$/, "");
   const ready = !!shown;
+  const links = shown?.meta.backlinks ?? [];
   const text = /\.(md|txt)$/i.test(path);
   const readable = ready && !failed && text;
   // A tablet's keyboard, as on the desktop.
@@ -61,22 +68,34 @@ export function Note({ at, back }: { at: Place; back: boolean }) {
   }, [path, ready, title]);
   // To the heading or block a link names; otherwise to the top of a note just opened.
   const line = at.lines?.[0];
+  /** How far a long note is drawn: it comes a part at a time. */
+  const [drawn, setDrawn] = useState({ path, parts: 0, all: false });
+  const now = drawn.path === path ? drawn : { path, parts: 0, all: false };
+  /** The place asked for, once it's been gone to: what's drawn after doesn't move the page again. */
+  const went = useRef<string | null>(null);
   useEffect(() => {
     if (!ready || line) return;
     const a = at.anchor;
     const el = a ? document.getElementById(a.startsWith("^") ? a : headingSlug(a.split("#").pop()!)) : null;
+    const want = `${path}#${a ?? ""}`;
+    if (went.current === want) return;
     if (el) el.scrollIntoView({ block: "start" });
-    else page.current?.scrollTo({ top: 0 });
-  }, [path, at.anchor, line, ready]);
+    else if (now.parts < 2) page.current?.scrollTo({ top: 0 });
+    // A heading further down isn't there yet.
+    if (el || !a || now.all) went.current = want;
+  }, [path, at.anchor, line, ready, now.parts, now.all]);
   // Or to the task it was opened for, marked (below, by a style: the note redraws its own lines).
   const row = line && shown ? shown.content.split(/\r?\n/).indexOf(line) : -1;
   useEffect(() => {
+    const want = `${path}:${line}`;
+    if (went.current === want) return;
     const el = page.current;
     const li = row < 0 ? null : el?.querySelector<HTMLElement>(`li[data-line="${row}"]`);
     if (!el || !li) return;
+    went.current = want;
     const [r, box] = [li.getBoundingClientRect(), el.getBoundingClientRect()];
     if (r.top < box.top || r.bottom > box.bottom) li.scrollIntoView({ block: "center" });
-  }, [path, line, row]);
+  }, [path, line, row, now.parts]);
   return (
     <article className="m-note" aria-label={title}>
       <header className="m-notebar">
@@ -116,6 +135,7 @@ export function Note({ at, back }: { at: Place; back: boolean }) {
       {row >= 0 && <style>{`.m-note li[data-line="${row}"] { border-radius: 8px; background: var(--accent-soft); }`}</style>}
       <div className="m-scroll" ref={page}>
         {failed && <p className="m-empty">{failed}</p>}
+        {!shown && !failed && <Loading what="Opening…" />}
         {shown && !failed && (
           <>
             {text ? (
@@ -124,6 +144,8 @@ export function Note({ at, back }: { at: Place; back: boolean }) {
                 path={path}
                 root={shown.root}
                 q={at.q}
+                gradual
+                onDrawn={(all) => setDrawn((d) => ({ path, parts: d.path === path ? d.parts + 1 : 1, all }))}
                 onTick={(line, done) => {
                   const raw = shown.content.split(/\r?\n/)[line];
                   if (raw !== undefined) void tick({ path, line, lineText: raw }, done);
@@ -132,11 +154,12 @@ export function Note({ at, back }: { at: Place; back: boolean }) {
             ) : (
               <p className="m-empty">This kind of file can’t be shown on the phone yet.</p>
             )}
-            {shown.meta.backlinks.length > 0 && (
+            {text && !now.all && <Loading what="Loading the rest…" />}
+            {(now.all || !text) && links.length > 0 && (
               <section className="m-links">
                 <h3 className="m-band">Linked from</h3>
                 <ul className="m-rows">
-                  {shown.meta.backlinks.map((b) => (
+                  {(allLinks === path ? links : links.slice(0, LINKS)).map((b) => (
                     <li key={b.path}>
                       <button type="button" className="m-notelink" title={`Open ${b.title}`} onClick={() => openDoc(b.path)}>
                         <Icon name={b.layer === "wiki" ? "wiki" : "note"} size={18} />
@@ -146,6 +169,16 @@ export function Note({ at, back }: { at: Place; back: boolean }) {
                     </li>
                   ))}
                 </ul>
+                {links.length > LINKS && allLinks !== path && (
+                  <button
+                    type="button"
+                    className="btn ghost m-more"
+                    title="Show every note that links here"
+                    onClick={() => setAllLinks(path)}
+                  >
+                    Show all {links.length.toLocaleString("en-GB")}
+                  </button>
+                )}
               </section>
             )}
           </>

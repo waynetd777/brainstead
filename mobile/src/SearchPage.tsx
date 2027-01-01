@@ -3,16 +3,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { Fragment, useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { api, FileSummary, SearchResults } from "../../src/api";
 import { Icon } from "../../src/icons";
 import { iconizeEmoji } from "../../src/md/fieldEmoji";
 import { dropLeadingHeading, plainSegments } from "../../src/md/plainText";
 import { openDoc } from "../../src/nav";
-import { useVaultVersion } from "../../src/state";
+import { lastSeen, useVaultVersion } from "../../src/state";
 import { ago, LAYER_LABEL, useDebounced } from "../../src/ui";
 import { said } from "./lab";
+import { Loading } from "./Loading";
 
 const RECENT = 30;
+const SEEN = "m-recent";
 
 /** Search, and the notes changed most recently until something is typed. */
 export function SearchPage({ asked }: { asked?: string }) {
@@ -20,7 +23,7 @@ export function SearchPage({ asked }: { asked?: string }) {
   const q = useDebounced(text.trim());
   const v = useVaultVersion();
   const [found, setFound] = useState<{ q: string; r: SearchResults } | null>(null);
-  const [recent, setRecent] = useState<FileSummary[] | null>(null);
+  const [recent, setRecent] = useState<FileSummary[] | null>(() => lastSeen.get(SEEN));
   const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
     if (asked !== undefined) setText(asked);
@@ -29,10 +32,8 @@ export function SearchPage({ asked }: { asked?: string }) {
     let live = true;
     const go = q
       ? api.search(q, [], 60).then((r) => live && setFound({ q, r }))
-      : api.filesList(null).then((all) => {
-          const notes = all.filter((f) => f.layer !== "template" && /\.md$/i.test(f.path));
-          if (live) setRecent(notes.sort((a, b) => b.mtime - a.mtime).slice(0, RECENT));
-        });
+      : // Only these, not the whole list: that's seconds on a slow phone.
+        invoke<FileSummary[]>("files_list", { layer: null, recent: RECENT }).then((r) => live && setRecent(lastSeen.set(SEEN, r)));
     go.then(() => live && setFailed(null)).catch((e) => live && setFailed(said(e)));
     return () => {
       live = false;
@@ -59,6 +60,7 @@ export function SearchPage({ asked }: { asked?: string }) {
         )}
       </div>
       {failed && <p className="m-empty">{failed}</p>}
+      {!failed && (q ? found?.q !== q : !recent) && <Loading what={q ? "Searching…" : "Loading…"} />}
       {!failed && q && found && (
         <>
           <h3 className="m-band" role="status">

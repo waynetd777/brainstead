@@ -19,7 +19,7 @@ use brainstead_core::initiatives::{self, ActionEdit};
 use brainstead_core::tasks::{in_quote, parse_line};
 use brainstead_core::vault::Vault;
 use brainstead_core::write::{self, Around, DateKind, WriteError};
-use brainstead_core::{filename, inbox, links, projects, read};
+use brainstead_core::{filename, inbox, links, projects};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -351,9 +351,17 @@ impl Phone {
                 #[derive(Deserialize)]
                 struct A {
                     layer: Option<String>,
+                    /// Only this many, those changed last: Search shows them before anything is typed.
+                    recent: Option<usize>,
                 }
                 let a: A = take(args)?;
-                give(self.index.list(a.layer.as_deref()).map_err(io)?)
+                give(
+                    match a.recent {
+                        Some(n) => self.index.recent(n),
+                        None => self.index.list(a.layer.as_deref()),
+                    }
+                    .map_err(io)?,
+                )
             }
             "doc_read" => self.doc_read(take::<PathArg>(args)?.path),
             "links_resolve" => {
@@ -710,8 +718,9 @@ impl Phone {
                 format!("{path} isn't on the phone.")
             }));
         };
-        let mut meta = self.index.doc_meta(&path).map_err(io)?.ok_or_else(|| io(format!("{path} isn't in the index.")))?;
-        read::fill_context(&self.vault.root, &mut meta.backlinks);
+        // Without the line each link is on (read::fill_context): the phone doesn't show it, and it takes
+        // reading every note that links here.
+        let meta = self.index.doc_meta(&path).map_err(io)?.ok_or_else(|| io(format!("{path} isn't in the index.")))?;
         // Anything that isn't text (a PDF) is only named.
         let text = matches!(
             path.rsplit('.').next().map(str::to_ascii_lowercase).as_deref(),

@@ -37,14 +37,15 @@ export function FindInNote({ page, onClose }: { page: RefObject<HTMLDivElement |
     draw.current(1, true);
   }, [q, page]);
   // The note can change under the matches (a task ticked, a picture arriving, the tablet turned):
-  // they're found and drawn again where they are now, without moving the page.
+  // they're found and drawn again where they are now, without moving the page. A long note is still
+  // arriving: the first match, when it comes, is gone to.
   useEffect(() => {
     const note = page.current?.querySelector(".prose");
     if (!note) return;
     let due = 0;
     const again = () => {
       cancelAnimationFrame(due);
-      due = requestAnimationFrame(() => draw.current(at.current || 1, false));
+      due = requestAnimationFrame(() => draw.current(at.current || 1, !at.current));
     };
     const size = new ResizeObserver(again);
     size.observe(note);

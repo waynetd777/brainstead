@@ -604,6 +604,25 @@ body {
   text-align: center;
 }
 
+.m-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 32px auto;
+  padding: 0 var(--m-side);
+  color: var(--ink2);
+}
+
+.m-loading .spin {
+  width: 18px;
+  height: 18px;
+}
+
+.m-more {
+  padding-left: var(--m-side);
+}
+
 .m-down {
   flex: none;
   margin: 0;

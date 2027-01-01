@@ -13,8 +13,21 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { Element } from "hast";
 import { toString } from "hast-util-to-string";
-import { Children, createContext, isValidElement, ReactElement, ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
-import ReactMarkdown, { Components } from "react-markdown";
+import {
+  Children,
+  createContext,
+  isValidElement,
+  memo,
+  ReactElement,
+  ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { flushSync } from "react-dom";
+import ReactMarkdown, { Components, Options } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
@@ -28,7 +41,8 @@ import { rehypeSearchHighlight } from "./highlight";
 import { Mermaid } from "./Mermaid";
 import { remarkDisplayMath, remarkPandocMath } from "./math";
 import { MathTex } from "./MathTex";
-import { rehypeAnchors, sanitizeSchema, splitFrontmatter, stripRanks } from "./plugins";
+import { splitParts } from "./parts";
+import { rehypeAnchors, sanitizeSchema, SlugBook, splitFrontmatter, stripRanks } from "./plugins";
 import { remarkInlineFields } from "./fields";
 import { DataviewBlock, DataviewInline } from "./Dataview";
 import { TaskBlock } from "./TaskBlock";
@@ -281,6 +295,11 @@ export interface MarkdownProps {
   /** An initiative page: each action under Actions gets a Move to… button, called with its
    *  0-based line in `content` (D-20261118-26). */
   onMoveAction?: (line: number) => void;
+  /** Draws a long note a part at a time, its start at once. What needs all of it there
+   *  turns this off, waits for `onDrawn(true)`, or calls `drawWhole`. */
+  gradual?: boolean;
+  /** Called as each part is drawn, with whether that's all of it. */
+  onDrawn?: (all: boolean) => void;
 }
 
 /** The 0-based lines of an initiative page's actions: the list items under `## Actions` that end
@@ -314,7 +333,306 @@ export function Markdown(props: MarkdownProps) {
   );
 }
 
-function MarkdownView({ content, path, root, q, onTick, cites, onCites, scripts = false, templater = false, onMoveAction }: MarkdownProps) {
+interface Place {
+  path: string;
+  root: string;
+  dir: string;
+  scripts: boolean;
+  tickable: boolean;
+  tick: React.RefObject<MarkdownProps["onTick"]>;
+  /** The lines with a Move to… button, and what it does. */
+  movable: Set<number> | null;
+  move: React.RefObject<MarkdownProps["onMoveAction"]>;
+}
+const NOWHERE: Place = {
+  path: "",
+  root: "",
+  dir: "",
+  scripts: false,
+  tickable: false,
+  tick: { current: undefined },
+  movable: null,
+  move: { current: undefined },
+};
+// What the elements below need to know comes to them by context, so that they're the same components
+// at every drawing: new ones make React take the whole note down and put it up again.
+const Here = createContext<Place>(NOWHERE);
+/** Where the note's links go (null until looked up), and its citations' order. Apart from the rest,
+ *  as it arrives after the note is drawn: only the links are drawn again. */
+const Links = createContext<{ resolved: Map<string, string | null> | null; citeOrder: string[] | null }>({
+  resolved: null,
+  citeOrder: null,
+});
+/** The line of the file that the part being drawn starts on. */
+const FirstLine = createContext(0);
+
+function MoveAction({ line }: { line: number }) {
+  const { movable, move } = useContext(Here);
+  if (!movable?.has(line)) return null;
+  return (
+    <button
+      type="button"
+      className="btn ghost sm mdmove"
+      title="Move this action to another initiative, with its quotes"
+      onClick={() => move.current?.(line)}
+    >
+      Move to…
+    </button>
+  );
+}
+
+const COMPONENTS: Components = {
+  a: function A({ href, children, node }) {
+    const { resolved, citeOrder } = useContext(Links);
+    const { path, dir } = useContext(Here);
+    const wikiRaw = node?.properties?.dataWiki as string | undefined;
+    const wiki = wikiRaw ? attrJson<WikiTarget>(wikiRaw) : null;
+    if (wiki) {
+      const t = wiki;
+      const to = t.target ? resolved?.get(t.target) : path;
+      const pending = !resolved && !!t.target;
+      const ghost = !pending && !to;
+      const anchor = t.heading ?? (t.block ? `^${t.block}` : undefined);
+      const n = to && !t.embed && citeOrder ? citeOrder.indexOf(to) : -1;
+      if (n >= 0)
+        return (
+          <a
+            href="#"
+            className="cite"
+            title={`${(to ?? "").split("/").pop()?.replace(/\.md$/, "")}${anchor ? ` · ${anchor}` : ""}`}
+            onClick={(e) => {
+              e.preventDefault();
+              openDoc(to!, anchor ? { anchor } : {});
+            }}
+          >
+            {n + 1}
+          </a>
+        );
+      return (
+        <a
+          href="#"
+          className={`wl ${ghost ? "ghost" : ""} ${t.embed ? "embed" : ""}`}
+          title={ghost ? `No note called “${t.target}” yet` : (to ?? undefined)}
+          onClick={(e) => {
+            e.preventDefault();
+            if (to) openDoc(to, anchor ? { anchor } : {});
+          }}
+        >
+          {t.embed && <span className="embedmark">↪ </span>}
+          {children}
+        </a>
+      );
+    }
+    if (href && /^(https?:|mailto:)/.test(href)) {
+      return (
+        <a
+          href={href}
+          title={href}
+          onClick={(e) => {
+            e.preventDefault();
+            void openUrl(linkToOpen(href));
+          }}
+        >
+          {children}
+        </a>
+      );
+    }
+    // A markdown link to another file in the vault, relative to the vault or this note.
+    if (href && !href.startsWith("#") && !/^[a-z]+:/i.test(href)) {
+      const rel = safeDecode(href.split("#")[0]);
+      return (
+        <a
+          href="#"
+          className="wl"
+          onClick={(e) => {
+            e.preventDefault();
+            void api.linksResolve([rel]).then(([p]) => openDoc(p ?? (dir ? `${dir}/${rel}` : rel)));
+          }}
+        >
+          {children}
+        </a>
+      );
+    }
+    return <a href={href}>{children}</a>;
+  },
+  img: function Img({ src, alt, width, height }) {
+    const { root, dir } = useContext(Here);
+    // `![A chart|400](pic.png)`: the size is in the alt text.
+    const size = imageSize(alt);
+    return typeof src === "string" ? (
+      <VaultImage src={src} alt={size.alt} root={root} dir={dir} width={width ?? size.width} height={height ?? size.height} />
+    ) : null;
+  },
+  pre: function Pre({ children, node }) {
+    const { path, scripts } = useContext(Here);
+    const code = node?.children[0] as Element | undefined;
+    const cls = (code?.properties?.className as string[] | undefined) ?? [];
+    const lang = cls.find((c) => c.startsWith("language-"))?.slice(9);
+    const src = code ? toString(code).replace(/\n$/, "") : "";
+    if (lang === "dataview" || lang === "dataviewjs") return <DataviewBlock lang={lang} src={src} path={path} scripts={scripts} />;
+    if (lang === "tasks") return <TaskBlock src={src} path={path} scripts={scripts} />;
+    if (lang === "mermaid") return <Mermaid src={src} />;
+    if (lang === "math") return <MathTex tex={src} display raw={`$$\n${src}\n$$`} />;
+    return <pre>{children}</pre>;
+  },
+  // Inline Dataview: `= expression` and `$= script`.
+  code: function Code({ node, children, className, ...props }) {
+    const { path, scripts } = useContext(Here);
+    const text = node ? toString(node) : "";
+    // Maths: `$…$`, and `$$…$$` within a line (src/md/math.ts).
+    if (className?.includes("language-math")) {
+      const display = node?.properties?.dataMath === "display";
+      return <MathTex tex={text} display={display} raw={display ? `$$${text}$$` : `$${text}$`} />;
+    }
+    if (!className && /^\$?=\s/.test(text) && !text.includes("\n")) return <DataviewInline code={text} path={path} scripts={scripts} />;
+    return (
+      <code className={className} {...props}>
+        {className ? children : iconizeEmoji(children)}
+      </code>
+    );
+  },
+  blockquote: function Quote({ children, node }) {
+    const { path } = useContext(Here);
+    const type = node?.properties?.dataCallout;
+    if (typeof type === "string")
+      return (
+        <Callout type={type} fold={String(node?.properties?.dataFold ?? "")}>
+          {children}
+        </Callout>
+      );
+    return isSystemNote(node) ? <SystemNote path={path}>{children}</SystemNote> : <blockquote>{children}</blockquote>;
+  },
+  span: ({ node, children, ...props }) => {
+    const tag = node?.properties?.dataTag as string | undefined;
+    if (tag)
+      return (
+        <span
+          className="mdtag"
+          role="link"
+          tabIndex={0}
+          title={`Find notes tagged #${tag}`}
+          onClick={() => nav.go({ screen: "search", q: `tag:${tag}` })}
+          onKeyDown={(e) => e.key === "Enter" && nav.go({ screen: "search", q: `tag:${tag}` })}
+        >
+          {children}
+        </span>
+      );
+    const emoji = node?.properties?.dataFemoji as string | undefined;
+    if (emoji) return <FieldEmoji emoji={emoji} />;
+    const raw = node?.properties?.dataTdate as string | undefined;
+    const chip = raw ? attrJson<DateChipData>(raw) : null;
+    if (!chip || typeof chip.day !== "string") return <span {...props}>{children}</span>;
+    return <TaskDateChip {...chip} />;
+  },
+  li: function Li({ node, children, ...props }) {
+    const { tickable } = useContext(Here);
+    const offset = useContext(FirstLine);
+    const line = node?.position?.start.line;
+    const isTask = String(props.className ?? "").includes("task-list-item");
+    const task = tickable && line !== undefined && isTask;
+    // A done task's own text is struck through, not the tasks nested under it.
+    const body = isTask && node && isDone(node) ? strikeOwnText(children) : children;
+    const at = line !== undefined ? line - 1 + offset : -1;
+    return (
+      <li {...props} data-line={task ? at : undefined}>
+        {task ? <TaskLine.Provider value={at}>{body}</TaskLine.Provider> : body}
+        <MoveAction line={at} />
+      </li>
+    );
+  },
+  input: ({ type, checked }) => (type === "checkbox" ? <TaskCheckbox checked={!!checked} /> : null),
+};
+
+const REMARK: Options["remarkPlugins"] = [
+  [remarkGfm, { singleTilde: false }],
+  // Before line breaks, so the title is still the first line of the text.
+  remarkCallouts,
+  remarkBreaks,
+  [remarkMath, { singleDollarTextMath: false }],
+  remarkPandocMath,
+  remarkDisplayMath,
+  remarkInlineFields,
+  remarkWikilinks,
+  remarkTaskDates,
+  remarkFieldEmoji,
+  remarkTags,
+  remarkHighlights,
+];
+const asIs = (url: string) => url;
+
+/** A part of a note (src/md/parts.ts), drawn again only when its own text or the words marked change. */
+const PartView = memo(function PartView({ text, q, at, slugs }: { text: string; q?: string; at: number; slugs: SlugBook }) {
+  return (
+    <ReactMarkdown
+      remarkPlugins={REMARK}
+      rehypePlugins={[
+        rehypeRaw,
+        [rehypeSanitize, sanitizeSchema],
+        [rehypeHighlight, { detect: false, plainText: ["tasks", "dataview", "dataviewjs", "mermaid", "math"] }],
+        [rehypeAnchors, { book: slugs, part: at }],
+        rehypeSearchHighlight(q),
+      ]}
+      components={COMPONENTS}
+      urlTransform={asIs}
+    >
+      {text}
+    </ReactMarkdown>
+  );
+});
+
+const unfinished = new Set<() => void>();
+
+/** Draws now what's left of any note still being drawn a part at a time, for something about to read the
+ *  whole of it (copying, printing, reading aloud). Not from an effect: React can't draw inside one. */
+export function drawWhole() {
+  if (unfinished.size) flushSync(() => unfinished.forEach((finish) => finish()));
+}
+
+/** How many of `count` parts to draw: all of them, or when `gradual` the first and then one more at
+ *  a time, with a moment between for the screen to be drawn and touches answered. Starts again for
+ *  another note, not for a change to this one. */
+function useGradual(count: number, gradual: boolean, path: string, onDrawn?: (all: boolean) => void): number {
+  const [at, setAt] = useState({ path, n: gradual ? 1 : Infinity });
+  const reached = at.path === path ? at.n : 1;
+  // Drawn whole once, it stays so when it may be gradual again (Find closed).
+  if (!gradual && reached !== Infinity) setAt({ path, n: Infinity });
+  const n = gradual ? reached : Infinity;
+  const all = n >= count;
+  const tell = useRef(onDrawn);
+  useEffect(() => {
+    tell.current = onDrawn;
+  });
+  useEffect(() => {
+    tell.current?.(all);
+  }, [n, all, path]);
+  useEffect(() => {
+    if (reached === Infinity) return;
+    const finish = () => setAt({ path, n: Infinity });
+    if (!all) unfinished.add(finish);
+    // Once it's all there, what's added to it is drawn with it.
+    const t = window.setTimeout(() => (all ? finish() : setAt({ path, n: n + 1 })), all ? 0 : 16);
+    return () => {
+      window.clearTimeout(t);
+      unfinished.delete(finish);
+    };
+  }, [n, reached, all, path]);
+  return n;
+}
+
+function MarkdownView({
+  content,
+  path,
+  root,
+  q,
+  onTick,
+  cites,
+  onCites,
+  scripts = false,
+  templater = false,
+  onMoveAction,
+  gradual = false,
+  onDrawn,
+}: MarkdownProps) {
   const { body, offset, raw } = useMemo(() => {
     const b = splitFrontmatter(content).body;
     // Lines before the body (the properties), so a list item's line in the body maps to the file.
@@ -356,204 +674,27 @@ function MarkdownView({ content, path, root, q, onTick, cites, onCites, scripts 
     if (citeOrder) citesRef.current?.(citeOrder);
   }, [citeKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const components: Components = useMemo(
-    () => ({
-      a: ({ href, children, node }) => {
-        const wikiRaw = node?.properties?.dataWiki as string | undefined;
-        const wiki = wikiRaw ? attrJson<WikiTarget>(wikiRaw) : null;
-        if (wiki) {
-          const t = wiki;
-          const to = t.target ? resolved?.get(t.target) : path;
-          const pending = !resolved && !!t.target;
-          const ghost = !pending && !to;
-          const anchor = t.heading ?? (t.block ? `^${t.block}` : undefined);
-          const n = to && !t.embed && citeOrder ? citeOrder.indexOf(to) : -1;
-          if (n >= 0)
-            return (
-              <a
-                href="#"
-                className="cite"
-                title={`${(to ?? "").split("/").pop()?.replace(/\.md$/, "")}${anchor ? ` · ${anchor}` : ""}`}
-                onClick={(e) => {
-                  e.preventDefault();
-                  openDoc(to!, anchor ? { anchor } : {});
-                }}
-              >
-                {n + 1}
-              </a>
-            );
-          return (
-            <a
-              href="#"
-              className={`wl ${ghost ? "ghost" : ""} ${t.embed ? "embed" : ""}`}
-              title={ghost ? `No note called “${t.target}” yet` : (to ?? undefined)}
-              onClick={(e) => {
-                e.preventDefault();
-                if (to) openDoc(to, anchor ? { anchor } : {});
-              }}
-            >
-              {t.embed && <span className="embedmark">↪ </span>}
-              {children}
-            </a>
-          );
-        }
-        if (href && /^(https?:|mailto:)/.test(href)) {
-          return (
-            <a
-              href={href}
-              title={href}
-              onClick={(e) => {
-                e.preventDefault();
-                void openUrl(linkToOpen(href));
-              }}
-            >
-              {children}
-            </a>
-          );
-        }
-        // A markdown link to another file in the vault, relative to the vault or this note.
-        if (href && !href.startsWith("#") && !/^[a-z]+:/i.test(href)) {
-          const rel = safeDecode(href.split("#")[0]);
-          return (
-            <a
-              href="#"
-              className="wl"
-              onClick={(e) => {
-                e.preventDefault();
-                void api.linksResolve([rel]).then(([p]) => openDoc(p ?? (dir ? `${dir}/${rel}` : rel)));
-              }}
-            >
-              {children}
-            </a>
-          );
-        }
-        return <a href={href}>{children}</a>;
-      },
-      img: ({ src, alt, width, height }) => {
-        // `![A chart|400](pic.png)`: the size is in the alt text.
-        const size = imageSize(alt);
-        return typeof src === "string" ? (
-          <VaultImage src={src} alt={size.alt} root={root} dir={dir} width={width ?? size.width} height={height ?? size.height} />
-        ) : null;
-      },
-      pre: ({ children, node }) => {
-        const code = node?.children[0] as Element | undefined;
-        const cls = (code?.properties?.className as string[] | undefined) ?? [];
-        const lang = cls.find((c) => c.startsWith("language-"))?.slice(9);
-        const src = code ? toString(code).replace(/\n$/, "") : "";
-        if (lang === "dataview" || lang === "dataviewjs") return <DataviewBlock lang={lang} src={src} path={path} scripts={scripts} />;
-        if (lang === "tasks") return <TaskBlock src={src} path={path} scripts={scripts} />;
-        if (lang === "mermaid") return <Mermaid src={src} />;
-        if (lang === "math") return <MathTex tex={src} display raw={`$$\n${src}\n$$`} />;
-        return <pre>{children}</pre>;
-      },
-      // Inline Dataview: `= expression` and `$= script`.
-      code: ({ node, children, className, ...props }) => {
-        const text = node ? toString(node) : "";
-        // Maths: `$…$`, and `$$…$$` within a line (src/md/math.ts).
-        if (className?.includes("language-math")) {
-          const display = node?.properties?.dataMath === "display";
-          return <MathTex tex={text} display={display} raw={display ? `$$${text}$$` : `$${text}$`} />;
-        }
-        if (!className && /^\$?=\s/.test(text) && !text.includes("\n")) return <DataviewInline code={text} path={path} scripts={scripts} />;
-        return (
-          <code className={className} {...props}>
-            {className ? children : iconizeEmoji(children)}
-          </code>
-        );
-      },
-      blockquote: ({ children, node }) => {
-        const type = node?.properties?.dataCallout;
-        if (typeof type === "string")
-          return (
-            <Callout type={type} fold={String(node?.properties?.dataFold ?? "")}>
-              {children}
-            </Callout>
-          );
-        return isSystemNote(node) ? <SystemNote path={path}>{children}</SystemNote> : <blockquote>{children}</blockquote>;
-      },
-      span: ({ node, children, ...props }) => {
-        const tag = node?.properties?.dataTag as string | undefined;
-        if (tag)
-          return (
-            <span
-              className="mdtag"
-              role="link"
-              tabIndex={0}
-              title={`Find notes tagged #${tag}`}
-              onClick={() => nav.go({ screen: "search", q: `tag:${tag}` })}
-              onKeyDown={(e) => e.key === "Enter" && nav.go({ screen: "search", q: `tag:${tag}` })}
-            >
-              {children}
-            </span>
-          );
-        const emoji = node?.properties?.dataFemoji as string | undefined;
-        if (emoji) return <FieldEmoji emoji={emoji} />;
-        const raw = node?.properties?.dataTdate as string | undefined;
-        const chip = raw ? attrJson<DateChipData>(raw) : null;
-        if (!chip || typeof chip.day !== "string") return <span {...props}>{children}</span>;
-        return <TaskDateChip {...chip} />;
-      },
-      li: ({ node, children, ...props }) => {
-        const line = node?.position?.start.line;
-        const isTask = String(props.className ?? "").includes("task-list-item");
-        const task = tickable && line !== undefined && isTask;
-        // A done task's own text is struck through, not the tasks nested under it.
-        const body = isTask && node && isDone(node) ? strikeOwnText(children) : children;
-        const at = line !== undefined ? line - 1 + offset : -1;
-        const move = movable?.has(at) ? (
-          <button
-            type="button"
-            className="btn ghost sm mdmove"
-            title="Move this action to another initiative, with its quotes"
-            onClick={() => moveRef.current?.(at)}
-          >
-            Move to…
-          </button>
-        ) : null;
-        return (
-          <li {...props} data-line={task ? at : undefined}>
-            {task ? <TaskLine.Provider value={at}>{body}</TaskLine.Provider> : body}
-            {move}
-          </li>
-        );
-      },
-      input: ({ type, checked }) => (type === "checkbox" ? <TaskCheckbox checked={!!checked} onTick={tickRef} /> : null),
-    }),
-    [resolved, path, root, dir, tickable, offset, citeOrder, scripts, movable],
+  const here = useMemo(
+    () => ({ path, root, dir, scripts, tickable, tick: tickRef, movable, move: moveRef }),
+    [path, root, dir, scripts, tickable, movable],
   );
-
+  const links = useMemo(() => ({ resolved, citeOrder }), [resolved, citeOrder]);
+  // A template's hover counts from its start, so it stays in one piece.
+  const parts = useMemo(() => (templater ? [{ text: body, line: 0 }] : splitParts(body)), [body, templater]);
+  const [slugs] = useState(() => new SlugBook());
+  const drawn = useGradual(parts.length, gradual, path, onDrawn);
   return (
     <div className="prose" onMouseOver={tip.over} onMouseLeave={tip.leave}>
       {tip.node}
-      <ReactMarkdown
-        remarkPlugins={[
-          [remarkGfm, { singleTilde: false }],
-          // Before line breaks, so the title is still the first line of the text.
-          remarkCallouts,
-          remarkBreaks,
-          [remarkMath, { singleDollarTextMath: false }],
-          remarkPandocMath,
-          remarkDisplayMath,
-          remarkInlineFields,
-          remarkWikilinks,
-          remarkTaskDates,
-          remarkFieldEmoji,
-          remarkTags,
-          remarkHighlights,
-        ]}
-        rehypePlugins={[
-          rehypeRaw,
-          [rehypeSanitize, sanitizeSchema],
-          [rehypeHighlight, { detect: false, plainText: ["tasks", "dataview", "dataviewjs", "mermaid", "math"] }],
-          rehypeAnchors,
-          rehypeSearchHighlight(q),
-        ]}
-        components={components}
-        urlTransform={(url) => url}
-      >
-        {body}
-      </ReactMarkdown>
+      <Here.Provider value={here}>
+        <Links.Provider value={links}>
+          {parts.slice(0, drawn).map((p, i) => (
+            <FirstLine.Provider key={i} value={offset + p.line}>
+              <PartView text={p.text} q={q} at={i} slugs={slugs} />
+            </FirstLine.Provider>
+          ))}
+        </Links.Provider>
+      </Here.Provider>
     </div>
   );
 }
@@ -650,7 +791,8 @@ export function TaskDateChip({ id, day, done }: DateChipData) {
   );
 }
 
-function TaskCheckbox({ checked, onTick }: { checked: boolean; onTick: React.RefObject<MarkdownProps["onTick"]> }) {
+function TaskCheckbox({ checked }: { checked: boolean }) {
+  const { tick: onTick } = useContext(Here);
   const line = useContext(TaskLine);
   if (line === null || !onTick.current) return <input type="checkbox" checked={checked} readOnly disabled />;
   return (

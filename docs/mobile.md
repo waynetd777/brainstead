@@ -52,6 +52,7 @@ The **?** at the top of each screen shows this same guide in the app (`mobile/sr
 
 ## Notes
 
+- A long note opens at its start straight away, and the rest follows while you read.
 - Tap the magnifying glass to find words in a note.
 - Tap the share button to send it as a PDF or markdown.
 - Tap a picture or diagram to see it full screen, and pinch to zoom.

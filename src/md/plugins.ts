@@ -35,11 +35,23 @@ export function stripRanks(md: string): string {
 
 export const headingSlug = (text: string) => new GithubSlugger().slug(text);
 
+type Slugs = GithubSlugger["occurrences"];
+
+/** The heading ids a note's parts have taken, so that a heading repeated in a later part gets `-1`, `-2`… */
+export class SlugBook {
+  private after: Slugs[] = [];
+  before = (part: number): Slugs => this.after[part - 1] ?? {};
+  keep = (part: number, now: Slugs) => void (this.after[part] = now);
+}
+
 /** Ids on headings (their slug) and on paragraphs and list items ending in a block id
- *  (`^q3`, taken out of the text), so `[[Note#Heading]]` and `[[Note#^q3]]` can scroll to them. */
-export function rehypeAnchors() {
+ *  (`^q3`, taken out of the text), so `[[Note#Heading]]` and `[[Note#^q3]]` can scroll to them.
+ *  A note drawn in parts (src/md/parts.ts) passes on the ids its earlier parts took
+ *  in `book`: they're drawn in order. */
+export function rehypeAnchors({ book, part = 0 }: { book?: SlugBook; part?: number } = {}) {
   return (tree: Root) => {
     const slugger = new GithubSlugger();
+    if (book) slugger.occurrences = { ...book.before(part) };
     visit(tree, "element", (el: Element) => {
       if (/^h[1-6]$/.test(el.tagName)) {
         el.properties = { ...el.properties, id: slugger.slug(toString(el)) };
@@ -55,6 +67,7 @@ export function rehypeAnchors() {
       (last as Text).value = (last as Text).value.slice(0, m.index);
       el.properties = { ...el.properties, id: `^${m[1]}` };
     });
+    book?.keep(part, { ...slugger.occurrences });
   };
 }
 
