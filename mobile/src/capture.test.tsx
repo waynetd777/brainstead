@@ -5,7 +5,7 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { InboxItem } from "../../src/api";
 
 const invoke = vi.fn((_cmd: string, _args?: unknown): Promise<unknown> => Promise.resolve([]));
@@ -27,6 +27,10 @@ const capture = (name: string): InboxItem => ({
   block: null,
 });
 const names = () => screen.getAllByRole("button").map((b) => b.textContent);
+// Sheets open in the app's own element.
+beforeEach(() => {
+  document.body.className = "m-app";
+});
 afterEach(() => {
   cleanup();
   invoke.mockClear();

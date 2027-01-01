@@ -2,7 +2,7 @@
 
 Brainstead for iPhone, iPad and Android is a companion to Brainstead on your Mac or Windows PC. It keeps its own copy of your notes, so it works with no connection, and syncs with the computer over your own network. [Install it](../README.md#iphone-and-ipad), then pair it with the computer.
 
-The **?** at the top of each screen shows this same guide in the app (`mobile/src/Help.tsx` reads this file: `##` sections with `-` lines).
+The **?** at the top of each screen shows this same guide in the app (`mobile/src/Help.tsx` reads this file: `##` sections with `-` lines), with the app's version at the bottom.
 
 <a href="images/index.md#on-your-phone-and-tablet"><picture><source media="(prefers-color-scheme: dark)" srcset="images/phone-today-dark.png"><img alt="Today on a phone: what's overdue, due today and coming up" src="images/phone-today-light.png" width="300"></picture></a>
 <a href="images/index.md#on-your-phone-and-tablet"><picture><source media="(prefers-color-scheme: dark)" srcset="images/phone-note-dark.png"><img alt="A wiki page on a phone" src="images/phone-note-light.png" width="300"></picture></a>

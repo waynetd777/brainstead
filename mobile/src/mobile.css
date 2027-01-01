@@ -259,6 +259,13 @@ body {
   margin-bottom: 8px;
 }
 
+.m-version {
+  margin: 20px 0 0;
+  color: var(--ink3);
+  font-size: 13px;
+  text-align: center;
+}
+
 .m-app .m-sync.wait {
   color: var(--amber);
 }

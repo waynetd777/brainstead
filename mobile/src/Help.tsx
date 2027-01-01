@@ -7,6 +7,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import guide from "../../docs/mobile.md?raw";
+// The desktop's, which the phone app's always matches (tools/bump_version.py).
+import { version } from "../../package.json";
 import { Icon } from "../../src/icons";
 import { sections } from "./guide";
 import { Sheet } from "./Sheet";
@@ -52,6 +54,7 @@ function HelpSheet({ at, onClose }: { at: string; onClose: () => void }) {
           );
         })}
       </div>
+      <p className="m-version">Brainstead {version}</p>
     </Sheet>
   );
 }
