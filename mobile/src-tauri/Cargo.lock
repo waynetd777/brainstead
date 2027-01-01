@@ -367,7 +367,7 @@ dependencies = [
 
 [[package]]
 name = "brainstead-mobile"
-version = "2.7.0"
+version = "2.7.1"
 dependencies = [
  "brainstead-sync",
  "percent-encoding",

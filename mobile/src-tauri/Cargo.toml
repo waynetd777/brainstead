@@ -1,6 +1,6 @@
 [package]
 name = "brainstead-mobile"
-version = "2.7.0"
+version = "2.7.1"
 description = "Brainstead on a phone or tablet"
 authors = ["Wayne Davies"]
 license = "GPL-3.0-or-later"
