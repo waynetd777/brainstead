@@ -29,4 +29,4 @@ Messages at the bottom go after a few seconds, except an error, which stays unti
 Press `⌘K` from any screen to find a note, go to a screen or run a command. Type a few letters of a title or a word in a note and press `↩`. `⌘↩` opens the full [Search](app:search) page for what you typed. `⌘[` and `⌘]` go back and forward through the places you've been.
 
 ## Pick where to go next
-To capture and plan, start on [Today](app:today) and press `⌃⌥Space` from any app to capture a task or Scratchpad note. To read and write notes, go to [Notes](app:notes) and press `⌘N` for a new one. To ask questions of your vault, open [Ask](app:ask).
+To capture and plan, start on [Today](app:today) and press `⌃⌥Space` from any app to capture a task or Scratchpad note. To read and write notes, go to [Notes](app:notes) and press `⌘N` for a new one. To ask questions of your vault, open [Ask](app:ask). To take it all with you, [pair your phone or tablet](help:guide-mobile).
