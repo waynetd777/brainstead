@@ -29,7 +29,7 @@ const run = (r: Partial<IngestRun>): IngestRun => ({
   steps: [],
   proposals: [],
   dropped: [],
-  pages: [],
+  changed: [],
   error: null,
   ...r,
 });
@@ -46,7 +46,7 @@ const log: SyncLog = {
   ],
 };
 const runs = [
-  run({ pages: ["wiki/entities/Orbit App.md"] }),
+  run({ changed: ["wiki/entities/Orbit App.md"] }),
   run({ id: "r2", source: "sources/Slack. Chat. Lena - 2026-11-19.md", started: "2026-11-19T10:03:00", trashed: true }),
   run({
     id: "r3",
@@ -87,6 +87,17 @@ describe("Activity › Sync & ingest", () => {
     expect(rows[2].detail).toEqual(["The model timed out."]);
     expect(rows[4].groups.map(groupLine)).toEqual(["Source: Teams. Chat. Maya - 2026-11-19", "Changed: Orbit App"]);
     expect(rows[4].paths).toEqual(["sources/Teams. Chat. Maya - 2026-11-19.md", "wiki/entities/Orbit App.md"]);
+  });
+
+  it("says what became of changes that weren't made", () => {
+    const held = [{ name: "Make the changes", status: "done", detail: "2 changes held in Changes", ms: 1 }];
+    const title = (r: Partial<IngestRun>) =>
+      syncFeed({ lastPass: null, passes: [] }, [run(r)])[0]
+        .title.split(": ")
+        .pop();
+    expect(title({ planned: 2, steps: held })).toBe("2 changes held in Changes");
+    expect(title({ planned: 2, steps: held, changed: ["wiki/entities/Maya.md"] })).toBe("1 page changed");
+    expect(title({})).toBe("nothing for the wiki");
   });
 
   it("filters by service or to the problems, as the chips do", () => {

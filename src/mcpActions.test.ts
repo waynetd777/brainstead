@@ -2036,7 +2036,7 @@ describe("MCP actions", () => {
           steps: [],
           proposals: [],
           dropped: [],
-          pages: [],
+          changed: [],
           error: "Timed out.",
         },
       ];

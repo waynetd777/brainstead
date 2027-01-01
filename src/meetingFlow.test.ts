@@ -90,7 +90,7 @@ const run = (over: Partial<IngestRun>): IngestRun => ({
   steps: [{ status: "done" } as never],
   proposals: [],
   dropped: [],
-  pages: [],
+  changed: [],
   error: null,
   ...over,
 });

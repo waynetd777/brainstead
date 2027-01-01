@@ -17,7 +17,7 @@ const run = (id: string, status = "running"): IngestRun => ({
   steps: [],
   proposals: [],
   dropped: [],
-  pages: [],
+  changed: [],
   error: null,
 });
 
@@ -94,7 +94,7 @@ describe("meetingProgress", () => {
       steps: [],
       proposals: [],
       dropped: [],
-      pages: [],
+      changed: [],
       error: null,
       ...o,
     }) as IngestRun;

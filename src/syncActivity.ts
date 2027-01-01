@@ -102,9 +102,11 @@ function ingestRow(r: IngestRun): FeedRow {
         ? "stopped"
         : r.trashed
           ? "trashed"
-          : r.pages.length
+          : r.changed.length
             ? "ok"
             : "nothing";
+  // Changes it meant to make and didn't: held, or refused. Its last step says which.
+  const unmade = r.planned || meeting ? r.steps[r.steps.length - 1]?.detail : "";
   const what =
     status === "running"
       ? r.status === "queued"
@@ -117,8 +119,8 @@ function ingestRow(r: IngestRun): FeedRow {
           : status === "trashed"
             ? "nothing in it, moved to the Trash"
             : status === "nothing"
-              ? "nothing for the wiki"
-              : `${plural(r.pages.length, "page")} changed`;
+              ? unmade || "nothing for the wiki"
+              : `${plural(r.changed.length, "page")} changed`;
   return {
     key: `ingest:${r.id}`,
     at: r.started,
@@ -126,13 +128,13 @@ function ingestRow(r: IngestRun): FeedRow {
     status,
     services: [serviceOf(r.source)],
     title: `${verb} ${source}: ${what}`,
-    groups: [["Source", [r.source]], ...(r.pages.length ? [["Changed", r.pages] as [string, string[]]] : [])],
+    groups: [["Source", [r.source]], ...(r.changed.length ? [["Changed", r.changed] as [string, string[]]] : [])],
     detail: [
       ...(r.error && status === "failed" ? [r.error] : []),
       ...r.dropped.map((d) => `Left out ${nameOf(d.page)}: ${d.reason}`),
       ...(r.trigger === "scheduled" ? ["Started by the daily check or an unattended assistant."] : []),
     ],
-    paths: [r.source, ...r.pages],
+    paths: [r.source, ...r.changed],
   };
 }
 

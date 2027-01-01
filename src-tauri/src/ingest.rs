@@ -142,6 +142,7 @@ pub async fn fixname_remember(app: AppHandle, req: Request) -> Res<bool> {
 
 // ── The staged ingest ─────────────────────────────────────────────────────────
 
+use brainstead_core::changes::{Change, Status, Store};
 use brainstead_core::claims::Kept;
 use brainstead_core::ingest::{self as core_ingest, Dropped, Source, SourceText};
 use brainstead_core::proposals::{self, Origin};
@@ -195,8 +196,10 @@ pub struct Run {
     pub group: Option<String>,
     #[serde(default)]
     pub dropped: Vec<Dropped>,
+    /// The notes it changed: a change made at once, not one held. None in a run saved by 2.7.0 or
+    /// before, which kept the pages its source mentions instead (`ingest_runs` looks them up).
     #[serde(default)]
-    pub pages: Vec<String>,
+    pub changed: Option<Vec<String>>,
     #[serde(default)]
     pub error: Option<String>,
     /// The `log.md` ingest line has been added (with the first page accepted).
@@ -217,6 +220,29 @@ pub struct Run {
     /// the next ingest marks the new ones (D-20261120-09).
     #[serde(skip)]
     pub read_messages: Option<Vec<String>>,
+}
+
+impl Run {
+    /// Notes a page it changed, once.
+    fn changes(&mut self, page: &str) {
+        let list = self.changed.get_or_insert_default();
+        if !list.iter().any(|p| p == page) {
+            list.push(page.to_string());
+        }
+    }
+}
+
+/// The pages a run's changes changed, for one saved before they were noted: those made (or undone
+/// since), and neither its source's names nor its move to the Trash.
+fn changed_by(source: &str, changes: impl IntoIterator<Item = Change>) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for c in changes {
+        let made = matches!(c.status, Status::Applied | Status::Reverted) && matches!(c.kind, proposals::Kind::Edit | proposals::Kind::New);
+        if made && c.page != source && !out.contains(&c.page) {
+            out.push(c.page);
+        }
+    }
+    out
 }
 
 fn ingest_kind() -> String {
@@ -357,6 +383,14 @@ pub async fn ingest_runs() -> Res<Vec<Run>> {
             let _ = std::fs::remove_file(runs_dir().join(format!("{}.json", old.id)));
         }
         v.truncate(KEEP_RUNS);
+        let store = Store::new(&crate::platform::data_dir());
+        for r in v.iter_mut().filter(|r| r.changed.is_none()) {
+            r.changed = Some(changed_by(&r.source, r.proposals.iter().filter_map(|id| store.get(id).ok())));
+            // One still going is saved by its worker.
+            if r.status != "queued" && r.status != "running" {
+                save_run(r);
+            }
+        }
         Ok(v)
     })
     .await
@@ -489,7 +523,7 @@ fn left_over(r: &Run, today: chrono::NaiveDate) -> Option<Run> {
         r.status = "queued".into();
         r.error = None;
         r.dropped.clear();
-        r.pages.clear();
+        r.changed = Some(vec![]);
         for s in r.steps.iter_mut() {
             *s = Step { name: s.name.clone(), status: "waiting".into(), detail: String::new(), ms: 0 };
         }
@@ -583,7 +617,7 @@ fn queue_ingests(app: &AppHandle, paths: Vec<String>, actions: &[bool], trigger:
             trigger: trigger.map(String::from),
             group: group.map(String::from),
             dropped: vec![],
-            pages: vec![],
+            changed: Some(vec![]),
             error: None,
             logged: false,
             planned: 0,
@@ -824,14 +858,13 @@ fn steps(app: &AppHandle, r: &mut Run, stopped: &dyn Fn(&Run) -> bool) -> Result
         SourceText::Parts(x) | SourceText::Image(x) => x.text(),
     };
     let actions_only = r.kind == "actions";
-    let pages = step(app, r, 2, |r| {
+    let pages = step(app, r, 2, |_| {
         if actions_only {
             return Ok((vec![], "Not needed: its actions and decisions only".into()));
         }
         let m = brainstead_core::names::mentions(&body, &wiki_pages(&root));
         let pages: Vec<(String, String)> =
             m.iter().filter_map(|m| std::fs::read_to_string(root.join(&m.page)).ok().map(|t| (m.page.clone(), t))).collect();
-        r.pages = m.iter().map(|m| m.page.clone()).collect();
         let names: Vec<String> =
             m.iter().take(6).map(|m| brainstead_core::lint::stem(brainstead_core::lint::name_of(&m.page)).to_string()).collect();
         let more = if m.len() > 6 { format!(" and {} more", m.len() - 6) } else { String::new() };
@@ -933,6 +966,7 @@ fn steps(app: &AppHandle, r: &mut Run, stopped: &dyn Fn(&Run) -> bool) -> Result
                 Ok(o) => {
                     r.proposals.push(o.id);
                     if o.applied {
+                        r.changes(&p.page);
                         applied += 1;
                     } else {
                         held += 1;
@@ -1151,7 +1185,7 @@ pub fn meeting_draft(app: AppHandle, items: Vec<(String, NoteSpec)>, unattended:
             trigger: trigger.clone(),
             group: None,
             dropped: vec![],
-            pages: vec![],
+            changed: Some(vec![]),
             error: None,
             logged: false,
             planned: 0,
@@ -1239,6 +1273,9 @@ fn meeting_steps(app: &AppHandle, r: &mut Run, stopped: &dyn Fn(&Run) -> bool) -
         };
         s.model = Some(model.clone());
         let o = crate::changes::submit(app, s).map_err(|e| e.message().to_string())?;
+        if o.applied {
+            r.changes(&filename);
+        }
         r.proposals.push(o.id);
         Ok(((), if o.applied { "Made: ingest it, and trash the transcript".into() } else { "Held in Changes".to_string() }))
     })?;
@@ -1278,7 +1315,7 @@ mod tests {
             trigger: None,
             group: None,
             dropped: vec![],
-            pages: vec![],
+            changed: Some(vec![]),
             error: None,
             logged: false,
             planned: 0,
@@ -1286,6 +1323,40 @@ mod tests {
             read_versions: Vec::new(),
             read_messages: None,
         }
+    }
+
+    #[test]
+    fn a_run_lists_the_pages_it_changed_and_no_others() {
+        let change = |page: &str, kind, status| {
+            let how = brainstead_core::changes::Instruction::Trash;
+            let mut c = Change::new(page, kind, "", "", Origin::default(), None, how);
+            c.status = status;
+            c
+        };
+        let (edit, new, trash) = (proposals::Kind::Edit, proposals::Kind::New, proposals::Kind::Trash);
+        let source = "sources/Email. Thread. Launch - 2026-11-18.md";
+        let made = changed_by(
+            source,
+            [
+                change(source, edit, Status::Applied),
+                change("wiki/entities/Maya.md", edit, Status::Applied),
+                change("wiki/entities/Maya.md", edit, Status::Applied),
+                change("wiki/entities/Lena.md", edit, Status::Held),
+                change("wiki/summaries/Launch.md", new, Status::Reverted),
+                change(source, trash, Status::Applied),
+            ],
+        );
+        assert_eq!(made, ["wiki/entities/Maya.md", "wiki/summaries/Launch.md"]);
+
+        // One saved by an earlier version kept the pages mentioned: not taken for changes.
+        let mut old = serde_json::to_value(run("failed", "2026-11-18 23:10", &["failed"])).unwrap();
+        old.as_object_mut().unwrap().remove("changed");
+        old["pages"] = serde_json::json!(["wiki/entities/Maya.md"]);
+        let mut r: Run = serde_json::from_value(old).unwrap();
+        assert_eq!(r.changed, None);
+        r.changes("wiki/entities/Lena.md");
+        r.changes("wiki/entities/Lena.md");
+        assert_eq!(r.changed.unwrap(), ["wiki/entities/Lena.md"]);
     }
 
     #[test]

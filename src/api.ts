@@ -1020,7 +1020,10 @@ export interface IngestRun {
   /** Its changes' ids, in Changes. */
   proposals: string[];
   dropped: { page: string; reason: string }[];
-  pages: string[];
+  /** How many page changes it set out to make. */
+  planned?: number;
+  /** The notes it changed, not those its changes are held for. */
+  changed: string[];
   error: string | null;
   /** "scheduled" when the daily check or an unattended assistant started it; absent when the user did. */
   trigger?: string;
