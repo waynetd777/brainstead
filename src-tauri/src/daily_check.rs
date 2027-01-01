@@ -294,7 +294,7 @@ fn check(app: &AppHandle, trigger: Option<&str>) {
         } else {
             match crate::ingest::ingest_start_for(app, todo.clone(), trigger, Some(&group)) {
                 Ok(_) => {
-                    did.push(format!("{} ingested again", plural(todo.len(), "changed source")));
+                    did.push(format!("{} queued to ingest again", plural(todo.len(), "changed source")));
                     st.refreshed = tried;
                 }
                 Err(e) => did.push(format!(

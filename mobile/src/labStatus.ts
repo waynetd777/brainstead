@@ -16,6 +16,8 @@ export interface LabStatus {
   offline: boolean;
   lastSync: number | null;
   queue: { id: string; at: number; label: string }[];
+  /** How many files the computer couldn't read at the last sync. */
+  unread?: number;
   problems: { id: string; label: string; message: string; at: number }[];
   /** What the desktop was last sent, newest first. */
   received: { at: number; label: string; problem: string | null }[];

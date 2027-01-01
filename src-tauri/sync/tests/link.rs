@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use brainstead_core::write::WriteError;
 use brainstead_sync::actions::{Action, Received, What};
 use brainstead_sync::client::{hello, pair, sync, Link, LinkError, Pairing, Progress};
-use brainstead_sync::files::{Hashes, List, PIECE};
+use brainstead_sync::files::{Capture, Hashes, List, PIECE};
 use brainstead_sync::host::{Desktop, Host};
 use brainstead_sync::phone::Phone;
 use serde_json::json;
@@ -22,6 +22,9 @@ struct Mac {
     root: PathBuf,
     sources: Arc<AtomicBool>,
     full: Arc<AtomicBool>,
+    /// The Inbox's captures, and the folders left out.
+    captures: Arc<Mutex<Vec<Capture>>>,
+    excluded: Arc<Mutex<Vec<String>>>,
 }
 
 impl Desktop for Mac {
@@ -30,6 +33,13 @@ impl Desktop for Mac {
     }
     fn sources(&self) -> bool {
         self.sources.load(Ordering::SeqCst)
+    }
+    fn excluded(&self) -> Vec<String> {
+        self.excluded.lock().unwrap().clone()
+    }
+    fn captures(&self) -> Vec<Capture> {
+        let all = self.captures.lock().unwrap().clone();
+        all.into_iter().filter(|c| self.root.join(&c.path).is_file()).collect()
     }
     fn apply(&self, _: &str, a: &Action) -> Result<Received, String> {
         if self.full.load(Ordering::SeqCst) {
@@ -40,6 +50,13 @@ impl Desktop for Mac {
             Err(WriteError::Io(m)) => return Err(m),
             Err(e) => Some(e.to_string()),
         };
+        if let Some((path, out)) = a.what.settles() {
+            let mut all = self.captures.lock().unwrap();
+            all.retain(|c| c.path != path);
+            if !out {
+                all.push(capture(path));
+            }
+        }
         Ok(Received { at: 1, label: a.label.clone(), problem })
     }
     fn name(&self) -> String {
@@ -52,6 +69,12 @@ struct Setup {
     host: Arc<Host>,
     sources: Arc<AtomicBool>,
     full: Arc<AtomicBool>,
+    captures: Arc<Mutex<Vec<Capture>>>,
+    excluded: Arc<Mutex<Vec<String>>>,
+}
+
+fn capture(path: &str) -> Capture {
+    Capture { path: path.into(), what: "Email".into(), stamp: Some("2026-12-30 09:00".into()) }
 }
 
 impl Setup {
@@ -70,9 +93,11 @@ impl Setup {
         }
         fs::create_dir_all(dir.path().join("data")).unwrap();
         let (sources, full) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
-        let mac = Mac { root, sources: sources.clone(), full: full.clone() };
+        let (captures, excluded) = (Arc::default(), Arc::default());
+        let mac =
+            Mac { root, sources: sources.clone(), full: full.clone(), captures: Arc::clone(&captures), excluded: Arc::clone(&excluded) };
         let host = Host::quiet(mac, dir.path().join("data"));
-        Setup { host, dir, sources, full }
+        Setup { host, dir, sources, full, captures, excluded }
     }
     fn root(&self) -> PathBuf {
         self.dir.path().join("vault")
@@ -281,6 +306,9 @@ impl Device {
     fn sync(&mut self, s: &Setup, on: &mut dyn FnMut(Progress)) -> Result<usize, LinkError> {
         sync(&self.phone, &self.hashes, &mut self.link, &s.staging(), on)
     }
+    fn call(&self, cmd: &str, args: serde_json::Value) -> serde_json::Value {
+        self.phone.lock().unwrap().call(cmd, args).unwrap()
+    }
     fn toggle(&self, words: &str) {
         let root = self.phone.lock().unwrap().root().join("To Do.md");
         let t = text(&root);
@@ -375,7 +403,7 @@ fn an_empty_or_different_vault_changes_nothing() {
     assert!(d.sync(&s, &mut |_| {}).is_err());
     assert!(d.read("To Do.md").contains("Call Sam"));
     // The phone is a copy of this vault; another one opened on the computer isn't its.
-    let other = Mac { root: kept, sources: s.sources.clone(), full: s.full.clone() };
+    let other = Mac { root: kept, sources: s.sources.clone(), full: s.full.clone(), captures: Arc::default(), excluded: Arc::default() };
     let host = Host::quiet(other, s.dir.path().join("data"));
     host.start();
     let p = {
@@ -413,4 +441,110 @@ fn a_look_says_when_there_is_something_new() {
     assert_eq!(link.mark().unwrap(), seen);
     fs::write(s.root().join("People/Maya.md"), "Hello there").unwrap();
     assert_ne!(link.mark().unwrap(), seen);
+}
+
+const MAIL: &str = "sources/Email. Thread. Launch - 2026-12-30.md";
+const PDF: &str = "sources/Plan.pdf";
+
+/// A phone paired with a computer that has an email and a PDF waiting.
+fn waiting() -> (Setup, Device) {
+    let s = Setup::new();
+    fs::write(s.root().join(MAIL), "From Maya").unwrap();
+    fs::write(s.root().join(PDF), "%PDF").unwrap();
+    *s.captures.lock().unwrap() = vec![capture(MAIL), capture(PDF)];
+    let mut d = Device::new(&s);
+    d.sync(&s, &mut |_| {}).unwrap();
+    (s, d)
+}
+
+fn inbox(d: &Device) -> Vec<String> {
+    let all = d.call("inbox_list", json!({}));
+    all.as_array().unwrap().iter().filter(|i| i["kind"] == "capture").map(|i| i["path"].as_str().unwrap().to_string()).collect()
+}
+
+#[test]
+fn what_waits_in_the_inbox_goes_though_sources_stay() {
+    let (s, mut d) = waiting();
+    assert_eq!(inbox(&d), [MAIL, PDF]);
+    assert_eq!(d.read(MAIL), "From Maya");
+    let has = |d: &Device, p: &str| d.phone.lock().unwrap().file(p).is_some();
+    assert!(!has(&d, PDF), "named only");
+    assert!(!has(&d, "sources/Report.md"));
+    // Dealt with on the computer, it leaves the phone, its file too.
+    s.captures.lock().unwrap().clear();
+    d.sync(&s, &mut |_| {}).unwrap();
+    assert!(inbox(&d).is_empty() && !has(&d, MAIL));
+    assert_eq!(text(&s.root().join(MAIL)), "From Maya");
+}
+
+#[test]
+fn captures_are_dealt_with_on_the_phone() {
+    let (s, mut d) = waiting();
+    let left = || s.captures.lock().unwrap().iter().map(|c| c.path.clone()).collect::<Vec<_>>();
+    // Made a task, and undone.
+    let from = json!({ "kind": "capture", "path": MAIL, "line": 0, "expected": "Email" });
+    let to = json!({ "path": "To Do.md", "heading": "To Do", "line": "- [ ] Answer Maya" });
+    let was = d.call("inbox_clarify", json!({ "from": from, "to": to, "label": "Made a next action" }));
+    assert_eq!(inbox(&d), [PDF]);
+    d.sync(&s, &mut |_| {}).unwrap();
+    assert!(text(&s.root().join("To Do.md")).contains("- [ ] Answer Maya"));
+    assert_eq!(left(), [PDF]);
+    let mut back = was.clone();
+    (back["text"], back["stamp"]) = (json!("Launch"), json!(""));
+    d.call("inbox_unclarify", back);
+    d.sync(&s, &mut |_| {}).unwrap();
+    assert!(!text(&s.root().join("To Do.md")).contains("Answer Maya"));
+    assert_eq!(left(), [PDF, MAIL]);
+    assert_eq!(d.read(MAIL), "From Maya", "its file is back too");
+    // Kept, undone before it's sent, and kept.
+    for back in [false, true, false] {
+        d.call("inbox_keep", json!({ "path": MAIL, "back": back }));
+        assert_eq!(inbox(&d).len(), if back { 2 } else { 1 });
+    }
+    // To the Trash: one the phone has only the name of.
+    for back in [false, true, false] {
+        d.call("inbox_trash", json!({ "path": PDF, "back": back }));
+        assert_eq!(inbox(&d).len(), usize::from(back));
+    }
+    d.sync(&s, &mut |_| {}).unwrap();
+    assert!(inbox(&d).is_empty() && d.phone.lock().unwrap().problems().is_empty());
+    assert!(s.root().join(MAIL).is_file() && !s.root().join(PDF).exists());
+    // And one it has.
+    *s.captures.lock().unwrap() = vec![capture(MAIL)];
+    d.sync(&s, &mut |_| {}).unwrap();
+    d.call("inbox_trash", json!({ "path": MAIL }));
+    d.sync(&s, &mut |_| {}).unwrap();
+    assert!(!s.root().join(MAIL).exists() && inbox(&d).is_empty());
+}
+
+#[test]
+fn a_link_to_a_source_left_behind_says_where_it_is() {
+    let (_s, d) = waiting();
+    let to = d.call("links_resolve", json!({ "targets": ["Report", "sources/Report.md#Costs", "Plan.pdf", "Nowhere", "Maya"] }));
+    assert_eq!(to, json!(["sources/Report", "sources/Report", "sources/Plan.pdf", null, "People/Maya.md"]));
+    let why = |path: &str| {
+        let e = d.phone.lock().unwrap().call("doc_read", json!({ "path": path })).unwrap_err();
+        e["message"].as_str().unwrap().to_string()
+    };
+    assert!(why("sources/Report").starts_with("This is on your computer."));
+    assert!(why(PDF).starts_with("This file is only on your computer."));
+}
+
+#[test]
+fn folders_left_out_on_the_computer_are_left_out_on_the_phone() {
+    let (s, mut d) = waiting();
+    assert_eq!(d.read("People/Maya.md"), "Hello");
+    let mut link = s.link();
+    let seen = link.mark().unwrap();
+    *s.excluded.lock().unwrap() = vec!["People".into()];
+    assert_ne!(link.mark().unwrap(), seen, "the next look sees it");
+    d.sync(&s, &mut |_| {}).unwrap();
+    assert!(d.phone.lock().unwrap().file("People/Maya.md").is_none());
+    assert_eq!(text(&s.root().join("People/Maya.md")), "Hello");
+}
+
+#[test]
+fn an_older_computer_sends_no_captures() {
+    let t: brainstead_sync::client::Theirs = serde_json::from_value(json!({ "vault": "v", "files": {}, "unread": [] })).unwrap();
+    assert!(t.captures.is_empty() && t.elsewhere.is_empty());
 }

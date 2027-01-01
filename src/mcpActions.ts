@@ -2782,7 +2782,7 @@ async function mobileSyncTool(a: Args): Promise<string> {
     settings.update({ mobileSources: action === "sources_on" });
     return action === "sources_on"
       ? "sources/ goes to phones and tablets from their next sync."
-      : "sources/ stays on this computer; phones and tablets drop their copy at their next sync.";
+      : "sources/ stays on this computer, but for what waits in the Inbox; phones and tablets drop the rest at their next sync.";
   }
   if (action === "pair") {
     const s = await api.mobileSyncCode();
@@ -2801,7 +2801,7 @@ async function mobileSyncTool(a: Args): Promise<string> {
   }
   const { mobileSync, mobileSources } = settings.get();
   return [
-    `Mobile sync is ${mobileSync ? "on" : "off"}; sources/ ${mobileSources ? "goes to phones and tablets too" : "stays on this computer"}.`,
+    `Mobile sync is ${mobileSync ? "on" : "off"}; sources/ ${mobileSources ? "goes to phones and tablets too" : "stays on this computer, but for what waits in the Inbox"}.`,
     ...(mobileSync && s.address ? [`This computer's address, for a device that can't find it: ${s.address}.`] : []),
     s.devices.length
       ? `Paired:\n${s.devices.map((d) => `- ${d.name} (${d.id}), ${d.synced ? `last synced ${new Date(d.synced).toISOString().slice(0, 16).replace("T", " ")} UTC` : "not synced yet"}`).join("\n")}`

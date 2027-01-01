@@ -6,7 +6,8 @@ import { useState } from "react";
 import { InboxItem, TaskRow } from "../../src/api";
 import { useInbox } from "../../src/gtd";
 import { Icon } from "../../src/icons";
-import { bandOf, inboxRows } from "../../src/Inbox";
+import { bandOf, inboxRows, captureTitle } from "../../src/Inbox";
+import { inboxItemKind } from "../../src/inboxActions";
 import { iconizeEmoji } from "../../src/md/fieldEmoji";
 import { localToday } from "../../src/md/taskQuery";
 import { nav } from "../../src/nav";
@@ -156,6 +157,19 @@ export function InboxPage() {
 
 function Item({ i, chosen, onOpen }: { i: InboxItem; chosen: boolean; onOpen: () => void }) {
   const act = i.kind === "action";
+  if (i.kind === "capture")
+    return (
+      <li aria-current={chosen || undefined}>
+        <button type="button" className="m-hit" title="Read it, and decide what this becomes" onClick={onOpen}>
+          <b>{captureTitle(i.text)}</b>
+          <small className="m-capture">
+            <Icon name={inboxItemKind(i).icon} size={14} />
+            {inboxItemKind(i).label}
+            {i.stamp && ` · ${i.stamp}`}
+          </small>
+        </button>
+      </li>
+    );
   return (
     <li aria-current={chosen || undefined}>
       <button type="button" className={act ? "m-hit" : "m-thought"} title="Decide what this becomes" onClick={onOpen}>

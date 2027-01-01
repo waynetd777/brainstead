@@ -280,7 +280,7 @@ const DONE_ALL: Record<string, string> = {
   delete: "Deleted",
 };
 /** What a capture becomes as a task, by default: a follow-up linking the file. */
-const startText = (i: InboxItem) =>
+export const startText = (i: InboxItem) =>
   i.kind === "capture" ? `Follow up on [[${i.text}]]` : i.kind === "action" ? actionTaskText(i) : itemText(i);
 
 export function InboxScreen() {
@@ -949,7 +949,8 @@ function CheckAll({
 }
 
 /** "Email. Thread. Re Launch - 2026-10-02" → "Re Launch". */
-const captureTitle = (stem: string) => stem.replace(/^(Email|Teams)\.( [A-Z][a-z]+\.)? /, "").replace(/ - \d{4}-\d{2}-\d{2}(-\d+)?$/, "");
+export const captureTitle = (stem: string) =>
+  stem.replace(/^(Email|Teams)\.( [A-Z][a-z]+\.)? /, "").replace(/ - \d{4}-\d{2}-\d{2}(-\d+)?$/, "");
 
 /** A capture: its title, a link to the file, and the start of its text. */
 function CaptureBody({ item }: { item: InboxItem }) {

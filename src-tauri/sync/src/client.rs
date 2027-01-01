@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::actions::{Action, Received};
-use crate::files::{self, hash_file, inside, Hashes, List, Piece, Want};
+use crate::files::{self, hash_file, inside, Capture, Goes, Hashes, List, Piece, Want};
 use crate::phone::Phone;
 use crate::{crypto, now_ms, DEVICE_HEADER, VERSION};
 
@@ -135,6 +135,12 @@ pub struct Theirs {
     pub files: List,
     /// There, but not readable now: the phone keeps what it has of them.
     pub unread: Vec<String>,
+    /// The sources that stayed on the computer (`files::name_mark`), and what waits in its Inbox. None
+    /// from an older one.
+    #[serde(default)]
+    pub elsewhere: Vec<String>,
+    #[serde(default)]
+    pub captures: Vec<Capture>,
     /// Stands for the files as they were (`files::mark`); an older computer sends none.
     #[serde(default)]
     pub mark: Option<String>,
@@ -299,7 +305,7 @@ pub fn sync(phone: &impl Holder, hashes: &Hashes, link: &mut Link, staging: &Pat
             return Err(failed("Another vault is open on the computer. Open the one this device is a copy of, or pair again."));
         }
         let root = phone.with(|p| p.root().to_path_buf());
-        let (ours, _) = files::list(&root, true, hashes).map_err(failed)?;
+        let ours = files::list(&root, &Goes::all(), hashes).map_err(failed)?.files;
         // An empty vault is a fault, never a request to delete everything.
         if theirs.files.is_empty() && !ours.is_empty() {
             return Err(failed("The computer's vault is empty, so nothing was brought over."));
@@ -310,12 +316,14 @@ pub fn sync(phone: &impl Holder, hashes: &Hashes, link: &mut Link, staging: &Pat
         let of = new.values().map(|l| l.n).sum();
         let missed = link.fetch(&new, staging, &mut |done| progress(Progress { done, of }))?;
         let got: List = new.into_iter().filter(|(p, _)| !missed.contains(p)).collect();
+        let mut news = false;
         let whole = phone.with(|p| {
             // Something was done on the phone meanwhile: it goes first. What's fetched stays for then.
             if !p.queue().is_empty() {
                 return Ok(false);
             }
             p.take(&got, staging, &gone)?;
+            news = p.told(&theirs.captures, &theirs.elsewhere, theirs.unread.len())?;
             if missed.is_empty() {
                 p.synced()?;
             }
@@ -326,7 +334,8 @@ pub fn sync(phone: &impl Holder, hashes: &Hashes, link: &mut Link, staging: &Pat
         }
         let _ = fs::remove_dir_all(staging);
         link.hello(true)?;
-        return Ok(got.len() + gone.len());
+        // News with no file to it still has the pages read again.
+        return Ok((got.len() + gone.len()).max(usize::from(news)));
     }
     Err(failed("The notes kept changing while they were being brought over. Try again in a moment."))
 }

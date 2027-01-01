@@ -50,6 +50,7 @@ import { TodayScreen } from "./Today";
 import { SettingsScreen } from "./Settings";
 import { HOTKEYS, Sidebar } from "./Sidebar";
 import { focusMode, startFocus } from "./focus";
+import { followCaptures } from "./gtd";
 import { hideSplash } from "./splash";
 import { permissions } from "./state";
 import { settings, useStore } from "./store";
@@ -110,6 +111,11 @@ export default function App({ scene }: { scene: Scene | null }) {
   useEffect(() => {
     if (p) hideSplash();
   }, [p]);
+
+  useEffect(() => {
+    const off = followCaptures();
+    return () => void off.then((f) => f());
+  }, []);
 
   // ⌘Q is asked in src/Quit.tsx. Restarting into an update (src-tauri/src/updates.rs) asks about
   // unsaved edits as it does, and saves the settings first.

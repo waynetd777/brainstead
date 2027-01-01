@@ -1602,6 +1602,8 @@ export const api = {
   mobileSyncCode: () => invoke<MobileSync>("mobile_sync_code"),
   mobileSyncCancel: () => invoke<MobileSync>("mobile_sync_cancel"),
   mobileSyncRemove: (id: string) => invoke<MobileSync>("mobile_sync_remove", { id }),
+  /** A capture was dealt with on a phone or tablet. */
+  onInboxChanged: (f: () => void): Promise<UnlistenFn> => listen("inbox-changed", f),
   onMobileSyncChanged: (f: () => void): Promise<UnlistenFn> => listen("mobile-sync-changed", f),
   // Teams and Outlook sync (src-tauri/src/sync/). macOS only.
   syncSignInState: () => invoke<SyncSignIn>("sync_sign_in_state"),

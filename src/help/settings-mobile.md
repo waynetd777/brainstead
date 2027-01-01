@@ -25,9 +25,11 @@ If nothing answers there either, the network keeps devices apart altogether. Syn
 While Brainstead is open on the phone or tablet, it sends what you do there within a couple of seconds, and looks for changes made here every 15 seconds. It also syncs when you open it, and sends anything waiting as you leave it. It doesn't sync while it's closed. **Sync now**, in its sync panel, is for when you don't want to wait.
 
 ## What syncs
-- Notes, tasks, projects, the wiki and images. **Include sources** adds `sources/`, which is off to begin with because it's usually the largest part of a vault. Turning it off again removes them from the phone at its next sync.
+- Notes, tasks, projects, the wiki and images. Emails, chats and other captures go too while they wait in your [Inbox](app:inbox), and leave the phone once they're dealt with. **Include sources** adds the rest of `sources/`, which is off to begin with because it's usually the largest part of a vault. Turning it off again removes them from the phone at its next sync.
 - What you do on the phone is done here at the next sync, and listed in [Changes](app:review) under the device's name, where you can revert it.
 - This computer's files win. If a task or note was changed here first, the phone's change isn't made, and the phone says so.
+- Folders left out in [Settings › General](app:settings/general) don't go. A file this computer can't read, such as one still in the cloud, can't go either: the phone's sync panel says how many.
+- Some things are only on this computer: changes held for you, suggestions, the weekly review, daily drafts and anything else an assistant does.
 - While Brainstead is read-only, what's done on the phone waits there.
 - Brainstead has to be open on this computer, in the menu bar at least.
 
@@ -40,7 +42,9 @@ Pairing also locks Brainstead there: it asks for Face ID, a fingerprint or the d
 Share a link or some text from any app and choose **Brainstead**. On an iPhone or iPad a small panel asks whether it's a task or a thought; it goes into the Inbox when you next open Brainstead there. On Android it opens Brainstead's Capture with the words filled in. A link is named after its page.
 
 ## Clear the Inbox
-A task or thought in the Inbox has the same choices as on this computer, **File as reference** among them: it's added to the end of a note you pick, or starts a new one. Its words can be changed there too. Emails, chats and other captures wait for this computer.
+A task or thought in the Inbox has the same choices as on this computer, **File as reference** among them: it's added to the end of a note you pick, or starts a new one. Its words can be changed there too.
+
+An email, chat or other capture can be read there, made a task or a project, kept in Sources or moved to the Trash. A PDF, a picture or another file that isn't text shows by name, to open here. Ingesting, drafting a reply and making a meeting note are done on this computer.
 
 ## Share a note
 Open a note on the phone and tap the share button. **PDF** has the same looks as here, portrait or landscape, with narrow margins; **Markdown** is the note's own file, without its pictures. On Android, **Save to this device** puts the file in Downloads; on an iPhone or iPad, use **Share**, then **Save to Files**.

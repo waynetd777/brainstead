@@ -108,6 +108,7 @@ async fn sync_status(app: AppHandle) -> Res<Value> {
             "lastSync": p.last_sync(),
             "queue": p.queue().iter().map(|a| json!({ "id": a.id, "at": a.at, "label": a.label })).collect::<Vec<_>>(),
             "problems": p.problems(),
+            "unread": p.unread(),
         }))
     })
     .await?

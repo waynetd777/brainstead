@@ -24,7 +24,7 @@ use serde_json::{json, Value};
 use sha2::Digest;
 
 use crate::actions::{Action, Ledger, Received};
-use crate::files::{self, Hashes, Want};
+use crate::files::{self, Capture, Goes, Hashes, Want};
 use crate::{crypto, now_ms, DEVICE_HEADER, SERVICE, VERSION};
 
 /// Asked for first, so a firewall rule stays put; any free one if it's taken. The sibling apps have
@@ -48,6 +48,14 @@ pub trait Desktop: Send + Sync + 'static {
     }
     /// Whether `sources/` goes to phones.
     fn sources(&self) -> bool;
+    /// Folders left out of Brainstead, by name: they don't go either.
+    fn excluded(&self) -> Vec<String> {
+        vec![]
+    }
+    /// What waits in the Inbox from `sources/`, as the Inbox lists it.
+    fn captures(&self) -> Vec<Capture> {
+        vec![]
+    }
     /// Does one action on the vault, with the app's own checks. An error is one that may pass (the
     /// disk is full), so the phone keeps the action.
     fn apply(&self, device: &str, a: &Action) -> Result<Received, String>;
@@ -445,6 +453,13 @@ impl Host {
         }
     }
 
+    /// The vault, what waits in its Inbox, and which files go.
+    fn going(&self) -> Result<(PathBuf, Vec<Capture>, Goes), String> {
+        let (root, captures) = (self.desktop.root()?, self.desktop.captures());
+        let goes = Goes::new(&root, self.desktop.sources(), self.desktop.excluded(), &captures);
+        Ok((root, captures, goes))
+    }
+
     fn answer(&self, id: &str, path: &str, b: Value) -> Result<Value, String> {
         match path {
             "/hello" => {
@@ -456,7 +471,10 @@ impl Host {
                     self.desktop.changed();
                 }
                 let mark = match b["mark"] == true {
-                    true => Some(files::mark(&self.desktop.root()?, self.desktop.sources())?),
+                    true => {
+                        let (root, captures, goes) = self.going()?;
+                        Some(files::mark(&root, &goes, &captures)?)
+                    }
                     false => None,
                 };
                 Ok(json!({ "name": self.desktop.name(), "v": VERSION, "mark": mark }))
@@ -466,16 +484,19 @@ impl Host {
                 Ok(json!(self.act(id, &list)?))
             }
             "/list" => {
-                let root = self.desktop.root()?;
+                let (root, captures, goes) = self.going()?;
                 // Before the files are read: one changed meanwhile isn't in it.
-                let mark = files::mark(&root, self.desktop.sources())?;
-                let (files, unread) = files::list(&root, self.desktop.sources(), &self.hashes)?;
+                let mark = files::mark(&root, &goes, &captures)?;
+                let l = files::list(&root, &goes, &self.hashes)?;
                 let vault = crypto::hex(&sha2::Sha256::digest(root.to_string_lossy().as_bytes())[..8]);
-                Ok(json!({ "vault": vault, "files": files, "unread": unread, "mark": mark }))
+                Ok(
+                    json!({ "vault": vault, "files": l.files, "unread": l.unread, "elsewhere": l.elsewhere, "captures": captures, "mark": mark }),
+                )
             }
             _ => {
                 let wants: Vec<Want> = serde_json::from_value(b).map_err(|_| OLDER.to_string())?;
-                Ok(json!(files::pieces(&self.desktop.root()?, self.desktop.sources(), &wants)?))
+                let (root, _, goes) = self.going()?;
+                Ok(json!(files::pieces(&root, &goes, &wants)?))
             }
         }
     }

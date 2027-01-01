@@ -13,6 +13,7 @@ use brainstead_core::changes::{from_texts, Change, Instruction, Status, Store};
 use brainstead_core::proposals::{self, Kind, Origin};
 use brainstead_core::trash;
 use brainstead_sync::actions::{Action, Received, What};
+use brainstead_sync::files::Capture;
 use brainstead_sync::host::{local_ip, Desktop, DeviceInfo, Host};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
@@ -54,6 +55,16 @@ impl Desktop for Mac {
 
     fn sources(&self) -> bool {
         crate::lock(&self.0.state::<AppState>().settings).mobile_sources
+    }
+
+    fn excluded(&self) -> Vec<String> {
+        crate::lock(&self.0.state::<AppState>().settings).excluded.clone()
+    }
+
+    fn captures(&self) -> Vec<Capture> {
+        let Ok(root) = self.root() else { return vec![] };
+        let waiting = crate::gtd::captures(&self.0.state::<VaultService>(), &root);
+        waiting.into_iter().map(|i| Capture { path: i.path, what: i.line_text, stamp: i.stamp }).collect()
     }
 
     fn apply(&self, device: &str, a: &Action) -> Result<Received, String> {
@@ -119,6 +130,11 @@ fn done(app: &AppHandle, a: &Action, origin: Origin) -> Res<Option<String>> {
         emit_changed(app);
     }
     out.map_err(EditError::from)?;
+    if let Some((path, out)) = a.what.settles() {
+        crate::gtd::capture_settled(path, out, matches!(a.what, What::Keep { .. }))?;
+        // Not in the vault, so no change to a file says so.
+        let _ = app.emit("inbox-changed", ());
+    }
     Ok(None)
 }
 

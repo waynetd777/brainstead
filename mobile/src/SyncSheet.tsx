@@ -153,6 +153,12 @@ export function SyncSheet({ onClose }: { onClose: () => void }) {
           </button>
         </div>
       ))}
+      {!!s.unread && (
+        <p className="m-quiet">
+          {s.unread === 1 ? "1 file" : `${s.unread} files`} couldn’t be read on the computer, so {s.unread === 1 ? "it" : "they"} may be
+          missing or out of date here. {s.unread === 1 ? "It" : "They"} may still be downloading there from the cloud.
+        </p>
+      )}
       {s.queue.length > 0 && (
         <>
           <h3 className="m-band">Waiting to go across</h3>
@@ -171,7 +177,9 @@ export function SyncSheet({ onClose }: { onClose: () => void }) {
         <div>
           <b>{computer}</b>
           <small>
-            {s.sources ? "Notes, tasks, wiki, images and sources" : "Notes, tasks, wiki and images. Sources stay on the computer."}
+            {s.sources
+              ? "Notes, tasks, wiki, images and sources"
+              : "Notes, tasks, wiki, images and what waits in the Inbox. Other sources stay on the computer."}
           </small>
         </div>
         {!sure && (

@@ -228,6 +228,9 @@ export function renameInProjectOrder(kind: "areas" | "projects", from: string, t
  *  change reloads the Inbox for it. */
 const capturesDone = new Store(0);
 
+/** Captures dealt with on a phone or tablet reload the Inbox too. */
+export const followCaptures = () => api.onInboxChanged(() => capturesDone.set(capturesDone.get() + 1));
+
 /** The Inbox, reloaded when the vault changes or a capture is marked done. */
 export const useInbox = () => useLoaded<InboxItem[]>(() => api.inboxList(), useStore(capturesDone));
 

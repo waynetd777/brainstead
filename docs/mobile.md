@@ -31,7 +31,8 @@ The **?** at the top of each screen shows this same guide in the app (`mobile/sr
 - Tap an item and decide what it becomes: a task, a project, something to wait for or do someday, or nothing.
 - **File as reference** adds it to a note, or starts a new one.
 - Its words can be changed first.
-- Emails, chats and other captures wait for the computer.
+- Emails, chats and other captures can be read, made a task, kept in Sources or moved to the Trash. Files that aren’t text show by name.
+- Ingest them, reply or make a meeting note on the computer.
 
 ## Tasks
 
@@ -55,12 +56,14 @@ The **?** at the top of each screen shows this same guide in the app (`mobile/sr
 - Tap the share button to send it as a PDF or markdown.
 - Tap a picture or diagram to see it full screen, and pinch to zoom.
 - Write in notes on the computer.
+- A link to an email, chat or other source may say it’s on your computer: sources stay there unless **Include sources** is on.
 
 ## Sync
 
 - Brainstead syncs by itself while it’s open on both, on the same network. It doesn’t sync while it’s closed.
 - The button beside the **?** shows how it’s going: grey is up to date, amber is waiting or offline, red needs you. Tap it to **Sync now**.
 - What you do offline is kept, and goes across when you’re back.
+- Changes held for you, suggestions, the weekly review and daily drafts are only on the computer.
 - If the computer changed something first, its version stays and Brainstead tells you.
 - Can’t find the computer? Tap the sync button, then **Can’t find it? Enter its address**. To see it, open Brainstead on the computer, then its **Settings › Mobile sync**.
 - On Windows, the firewall may be blocking it. In the Start menu, search for **Allow an app through Windows Firewall**, and tick **Brainstead** for private and public networks.

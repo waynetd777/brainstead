@@ -139,7 +139,7 @@ export function MobileSyncPane() {
               <Icon name="source" className="tint-off" />
               <div className="t">
                 <div className="pt">Include sources</div>
-                <div className="faint">Off, sources/ stays on this computer. It’s usually the largest part of a vault.</div>
+                <div className="faint">Off, only what waits in the Inbox goes from sources/. It’s usually the largest part of a vault.</div>
               </div>
               <Switch label="Include sources" on={!!mobileSources} onChange={(v) => settings.update({ mobileSources: v })} />
             </div>

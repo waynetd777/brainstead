@@ -583,6 +583,12 @@ body {
   font-size: var(--m-small);
 }
 
+.m-hit .m-capture {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .m-empty {
   max-width: 34ch;
   margin: 48px auto;

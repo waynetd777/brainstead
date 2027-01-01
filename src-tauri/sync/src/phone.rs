@@ -7,11 +7,13 @@
 //! desktop app's Tauri commands, so the pages use `src/api.ts` as it is. Both the mobile app and the
 //! browser prototype's server run it.
 
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use brainstead_core::assets::Assets;
 use brainstead_core::dataview::{parse_page, DvLink, DvPage};
+use brainstead_core::inbox::InboxItem;
 use brainstead_core::index::Index;
 use brainstead_core::initiatives::{self, ActionEdit};
 use brainstead_core::tasks::{in_quote, parse_line};
@@ -23,7 +25,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::actions::{self, Action, Captured, Filed, Kind, Landing, Made, MadeProject, NewProject, Received, Waiting, What};
-use crate::files::{inside, List};
+use crate::files::{inside, name_mark, Capture, List};
 use crate::now_ms;
 
 /// An action the desktop didn't do, kept on the phone until it's dismissed.
@@ -49,6 +51,14 @@ struct State {
     problems: Vec<Problem>,
     /// Which of the computer's vaults this is a copy of.
     vault: Option<String>,
+    /// What waits in the computer's Inbox from `sources/`, as of the last sync, and those of them
+    /// dealt with here since.
+    captures: Vec<Capture>,
+    settled: Vec<String>,
+    /// The sources that stayed on the computer (`files::name_mark`).
+    elsewhere: HashSet<String>,
+    /// How many files the computer couldn't read.
+    unread: usize,
 }
 
 pub struct Phone {
@@ -176,7 +186,24 @@ impl Phone {
     fn act(&mut self, label: String, what: What) -> Result<usize, Value> {
         self.state.next += 1;
         let a = Action { id: format!("{}-{}", self.state.made_at, self.state.next), at: now_ms(), label, what };
-        let line = a.apply(&self.vault.root, Some(&self.index)).map_err(write_error)?;
+        // A capture too long to send, or not a note, is in the Inbox by name only: the computer has the file.
+        let named = |p: &String| self.state.captures.iter().any(|c| c.path == *p) && !self.in_copy(p);
+        let line = match &a.what {
+            What::Trash { path } if named(path) => 0,
+            What::Restore { path } if named(path) && self.state.settled.contains(path) => 0,
+            _ => a.apply(&self.vault.root, Some(&self.index)).map_err(write_error)?,
+        };
+        let out = match &a.what {
+            What::Trash { path } => Some((path.clone(), true)),
+            What::Restore { path } => Some((path.clone(), false)),
+            w => w.settles().map(|(p, out)| (p.to_string(), out)),
+        };
+        if let Some((path, out)) = out.filter(|(p, _)| self.state.captures.iter().any(|c| c.path == *p)) {
+            self.state.settled.retain(|p| *p != path);
+            if out {
+                self.state.settled.push(path);
+            }
+        }
         let paths = a.paths();
         self.state.queue.push(a);
         self.keep().map_err(io)?;
@@ -212,6 +239,45 @@ impl Phone {
             self.state.queue.retain(|q| q.id != a.id);
         }
         self.keep()
+    }
+
+    /// What the computer says beside its files. Nothing done here waits to be sent, so what it lists is
+    /// what's still to deal with. True when it's news.
+    pub fn told(&mut self, captures: &[Capture], elsewhere: &[String], unread: usize) -> Result<bool, String> {
+        let s = &mut self.state;
+        let news = s.captures != captures || !s.settled.is_empty() || s.elsewhere.len() != elsewhere.len() || s.unread != unread;
+        (s.captures, s.settled, s.unread) = (captures.to_vec(), Vec::new(), unread);
+        s.elsewhere = elsewhere.iter().cloned().collect();
+        self.keep().map(|()| news)
+    }
+
+    /// How many files the computer couldn't read at the last sync.
+    pub fn unread(&self) -> usize {
+        self.state.unread
+    }
+
+    fn in_copy(&self, rel: &str) -> bool {
+        inside(&self.vault.root, rel).is_some_and(|p| p.is_file())
+    }
+
+    fn captures(&self) -> impl Iterator<Item = InboxItem> + '_ {
+        self.state.captures.iter().filter(|c| !self.state.settled.contains(&c.path)).map(|c| InboxItem {
+            kind: "capture",
+            text: c.path.rsplit('/').next().unwrap_or(&c.path).trim_end_matches(".md").to_string(),
+            path: c.path.clone(),
+            line: 0,
+            line_text: c.what.clone(),
+            stamp: c.stamp.clone(),
+            block: None,
+            action: None,
+        })
+    }
+
+    /// Where a link goes when it's to a source that stayed on the computer: opened, it says so.
+    fn elsewhere(&self, link: &str) -> Option<String> {
+        let name = link.split(['#', '|']).next().unwrap_or(link);
+        let name = name.rsplit('/').next().unwrap_or(name).trim();
+        self.state.elsewhere.contains(&name_mark(name)).then(|| format!("sources/{}", name.strip_suffix(".md").unwrap_or(name)))
     }
 
     /// The copy is the desktop's as of now.
@@ -295,7 +361,9 @@ impl Phone {
                 struct A {
                     targets: Vec<String>,
                 }
-                give(self.index.resolve(&take::<A>(args)?.targets).map_err(io)?)
+                let a: A = take(args)?;
+                let here = self.index.resolve(&a.targets).map_err(io)?;
+                give(here.into_iter().zip(&a.targets).map(|(h, t)| h.or_else(|| self.elsewhere(t))).collect::<Vec<_>>())
             }
             "asset_find" => {
                 #[derive(Deserialize)]
@@ -320,11 +388,12 @@ impl Phone {
                 give(self.index.tasks(&take::<A>(args)?.query).map_err(io)?)
             }
             "projects_list" => give(self.index.projects().map_err(io)?),
-            // As the desktop's (src-tauri/src/gtd.rs), but for captures: which of those are clarified
-            // is in the desktop app's own data, not the vault.
+            // As the desktop's (src-tauri/src/gtd.rs). Which captures wait is in the desktop app's own
+            // data, not the vault, so it sends them.
             "inbox_list" => {
                 let today = chrono::Local::now().date_naive().to_string();
                 let mut items = inbox::actions(&self.vault.root, &today);
+                items.extend(self.captures());
                 items.extend(inbox::items(&self.vault.root));
                 give(items)
             }
@@ -519,6 +588,23 @@ impl Phone {
                 let block = inbox::thoughts(&pad).into_iter().find(|t| t.line == line).and_then(|t| t.block);
                 Ok(json!({ "line": line, "block": block }))
             }
+            "inbox_keep" | "inbox_trash" => {
+                #[derive(Deserialize)]
+                struct A {
+                    path: String,
+                    #[serde(default)]
+                    back: bool,
+                }
+                let a: A = take(args)?;
+                let name = a.path.rsplit('/').next().unwrap_or(&a.path).trim_end_matches(".md").to_string();
+                let (did, what) = match (cmd, a.back) {
+                    ("inbox_keep", back) => (if back { "Back in the Inbox" } else { "Kept in Sources" }, What::Keep { path: a.path, back }),
+                    (_, false) => ("Moved to the Trash", What::Trash { path: a.path }),
+                    (_, true) => ("Back from the Trash", What::Restore { path: a.path }),
+                };
+                self.act(format!("{did}: “{name}”"), what)?;
+                Ok(Value::Null)
+            }
             "inbox_clarify" => {
                 #[derive(Deserialize)]
                 struct A {
@@ -534,6 +620,7 @@ impl Phone {
                     // Under its heading.
                     Kind::Thought => a.from.expected.lines().skip(1).find(|l| !l.trim().is_empty()).unwrap_or_default(),
                     Kind::Task | Kind::Action => a.from.expected.as_str(),
+                    Kind::Capture => a.from.path.rsplit('/').next().unwrap_or_default().trim_end_matches(".md"),
                 };
                 let label = format!("{}: “{}”", a.label, task_name(words));
                 if let Some(c) = &a.change {
@@ -614,7 +701,15 @@ impl Phone {
     }
 
     fn doc_read(&self, path: String) -> Result<Value, Value> {
-        let abs = self.file(&path).ok_or_else(|| io(format!("{path} isn't on the phone.")))?;
+        let Some(abs) = self.file(&path) else {
+            return Err(io(if self.state.captures.iter().any(|c| c.path == path) {
+                "This file is only on your computer. Open it there.".into()
+            } else if self.elsewhere(&path).is_some() {
+                "This is on your computer. Emails, chats and other sources stay there, unless Include sources is on in its Settings › Mobile sync.".into()
+            } else {
+                format!("{path} isn't on the phone.")
+            }));
+        };
         let mut meta = self.index.doc_meta(&path).map_err(io)?.ok_or_else(|| io(format!("{path} isn't in the index.")))?;
         read::fill_context(&self.vault.root, &mut meta.backlinks);
         // Anything that isn't text (a PDF) is only named.

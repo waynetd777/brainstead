@@ -131,7 +131,7 @@ fn cap_done(done: &mut Vec<String>) {
 /// clarified here, however many captures came after it. One clarified, or whose file was deleted,
 /// leaves the extensions' Inbox list for good (a file is only counted deleted while `sources/` is
 /// there, so a vault that's offline for a moment doesn't empty it).
-fn captures(svc: &VaultService, root: &Path) -> Vec<InboxItem> {
+pub fn captures(svc: &VaultService, root: &Path) -> Vec<InboxItem> {
     let done = captures_done();
     let reachable = root.join("sources").is_dir();
     let pending = crate::nativehost::inbox(&crate::platform::data_dir(), |c| {
@@ -270,6 +270,18 @@ pub async fn inbox_capture_kept(path: String) -> Res<()> {
         Ok(())
     })
     .await
+}
+
+/// A capture dealt with on a phone or tablet, or put back in the Inbox there.
+pub fn capture_settled(path: &str, out: bool, kept: bool) -> Result<(), EditError> {
+    if !out {
+        return forget_done(&captures_done_file(), path);
+    }
+    mark_done(&captures_done_file(), path)?;
+    if kept {
+        crate::changes::keep_transcripts(&[path.to_string()]);
+    }
+    Ok(())
 }
 
 /// An initiative action's line after `edit` (its status, the task it became), without writing it:

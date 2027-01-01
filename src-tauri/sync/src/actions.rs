@@ -81,6 +81,11 @@ pub enum What {
     Trash {
         path: String,
     },
+    /// A capture kept in Sources and out of the Inbox; `back` undoes that.
+    Keep {
+        path: String,
+        back: bool,
+    },
     /// A deleted task, back between the lines it was between.
     PutBack {
         path: String,
@@ -118,6 +123,8 @@ pub enum Kind {
     Thought,
     Task,
     Action,
+    /// A file in `sources/`: whether it's still in the Inbox is the computer's to say, not the vault's.
+    Capture,
 }
 
 /// An item in the Inbox, as the phone showed it: a thought's whole block, a task's line, or an
@@ -218,6 +225,7 @@ fn settle(root: &Path, from: &Waiting) -> Result<(), WriteError> {
             let becomes = from.becomes.clone().ok_or_else(|| WriteError::Invalid("Nothing to change.".into()))?;
             write::edit_line(&abs, from.line, &from.expected, |_| becomes).map(|_| ())
         }
+        Kind::Capture => Ok(()),
     }
 }
 
@@ -304,6 +312,7 @@ fn unclarify(
             let now = from.becomes.as_deref().unwrap_or_default();
             write::edit_line(&note(root, &from.path)?, from.line, now, |_| from.expected.clone()).map(|_| ())
         }
+        Kind::Capture => Ok(()),
     }
 }
 
@@ -347,6 +356,19 @@ pub struct Action {
     pub what: What,
 }
 
+impl What {
+    /// The capture it takes out of the Inbox (true) or puts back. Not one moved to the Trash: it leaves
+    /// as its file does.
+    pub fn settles(&self) -> Option<(&str, bool)> {
+        match self {
+            What::Clarify { from, .. } | What::File { from, .. } if from.kind == Kind::Capture => Some((&from.path, true)),
+            What::Unclarify { from, .. } if from.kind == Kind::Capture => Some((&from.path, false)),
+            What::Keep { path, back } => Some((path, !back)),
+            _ => None,
+        }
+    }
+}
+
 impl Action {
     /// The files it changes.
     pub fn paths(&self) -> Vec<String> {
@@ -355,6 +377,7 @@ impl Action {
             What::Capture { what, .. } => vec![inbox_file(*what).into()],
             What::Rewrite { .. } => vec![SCRATCHPAD.into()],
             What::Property { path, .. } | What::Trash { path } | What::Restore { path } | What::PutBack { path, .. } => vec![path.clone()],
+            What::Keep { .. } => vec![],
             What::Rename { from, to, also } => [from, to].into_iter().chain(also).cloned().collect(),
             What::Add { to } => vec![to.path.clone()],
             What::Clarify { from, to, project } => {
@@ -397,6 +420,7 @@ impl Action {
             What::PutBack { path, line, text, around } => {
                 write::restore_task(&note(root, path)?, *line, &[], text, Some(around)).map(|()| *line)
             }
+            What::Keep { .. } => Ok(0),
             What::Trash { path } => trash::move_to_trash(root, path, "note").map(|_| 0),
             What::Restore { path } => {
                 let entry = trash::list(root).into_iter().find(|e| e.original_rel == *path);

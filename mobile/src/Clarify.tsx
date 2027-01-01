@@ -10,7 +10,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
 import { ActionEdit, api, InboxItem } from "../../src/api";
 import { Icon } from "../../src/icons";
-import { Clarified, taskLine } from "../../src/Inbox";
+import { captureTitle, Clarified, startText, taskLine } from "../../src/Inbox";
 import {
   actionTaskText,
   inboxChoices,
@@ -77,6 +77,37 @@ async function decide(i: InboxItem, said: string, cmd: string, args: Record<stri
 
 const clarify = (i: InboxItem, to: Landing | null, said: string, more: { change?: ActionEdit; project?: NewProject } = {}) =>
   decide(i, said, "inbox_clarify", { to, label: said, ...more });
+
+/** Keeps a capture in Sources, or moves it to the Trash: its file stays as it is either way. */
+async function put(i: InboxItem, cmd: "inbox_keep" | "inbox_trash", said: string): Promise<boolean> {
+  try {
+    await invoke(cmd, { path: i.path });
+    toast(said, { label: "Undo", run: () => void invoke(cmd, { path: i.path, back: true }).catch(reportEditError) }, "ok");
+    return true;
+  } catch (e) {
+    reportEditError(e);
+    return false;
+  }
+}
+
+/** A capture's file, to read before deciding. One that isn't text stays on the computer. */
+function CaptureFile({ i, onRead }: { i: InboxItem; onRead: () => void }) {
+  const name = captureTitle(i.text);
+  if (!/\.(md|txt)$/i.test(i.path))
+    return (
+      <>
+        <h2 className="m-sheettitle">{name}</h2>
+        <p className="m-hint">This file is only on your computer. Open it there to read it.</p>
+      </>
+    );
+  return (
+    <button type="button" className="m-home m-from" title="Read it in full" onClick={onRead}>
+      <Icon name={inboxItemKind(i).icon} size={18} />
+      <span>{name}</span>
+      <Icon name="chevright" size={16} />
+    </button>
+  );
+}
 
 /** Keeps changed words where the item is. */
 async function saveWords(i: InboxItem, words: string) {
@@ -219,8 +250,19 @@ function ReferenceForm({
   );
 }
 
-function Choices({ i, onDone }: { i: InboxItem; onDone: () => void }) {
-  const start = startWords(i);
+/** What only the computer can do with a capture, as an assistant does it. */
+const onComputer = (can: string[]) =>
+  can.includes("meeting")
+    ? "To make a meeting note from it or ingest it, use your computer."
+    : can.includes("reply")
+      ? "To draft a reply or ingest it into the wiki, use your computer."
+      : can.includes("ingest")
+        ? "To ingest it into the wiki, use your computer."
+        : null;
+
+function Choices({ i, onDone, onLeave }: { i: InboxItem; onDone: () => void; onLeave?: () => void }) {
+  const capture = i.kind === "capture";
+  const start = capture ? startText(i) : startWords(i);
   const wasDue = i.kind === "action" ? (i.action?.due ?? null) : (DUE.exec(i.text)?.[1] ?? null);
   const [text, setText] = useState(start);
   const [project, setProject] = useState("");
@@ -241,7 +283,7 @@ function Choices({ i, onDone }: { i: InboxItem; onDone: () => void }) {
   const leave = useRef(() => {});
   useEffect(() => {
     leave.current = () => {
-      if (edited && !settled.current) void saveWords(i, words);
+      if (edited && !capture && !settled.current) void saveWords(i, words);
     };
   });
   useEffect(() => () => leave.current(), []);
@@ -258,7 +300,7 @@ function Choices({ i, onDone }: { i: InboxItem; onDone: () => void }) {
   /** Its words as a task's: with a task's other fields, or an action's person and initiative. */
   const body = () => {
     if (i.kind === "action") return actionTaskText({ ...i, text: words });
-    if (i.kind === "thought") return words;
+    if (i.kind === "thought" || capture) return words;
     return (retitled(i.lineText, start, words) ?? words).replace(CHECKBOX, "").replace(DUE, "").replace(EFFORT, "");
   };
   const reworded = edited ? { text: words } : {};
@@ -291,11 +333,23 @@ function Choices({ i, onDone }: { i: InboxItem; onDone: () => void }) {
       const t = edited ? await rename(i, words) : i;
       return !!t && tick(t, true);
     });
-  const remove = () => run(() => clarify(i, null, "Deleted", i.kind === "action" ? { change: { status: "dropped" } } : {}));
+  const remove = () =>
+    run(() =>
+      capture
+        ? put(i, "inbox_trash", "Moved to the Trash")
+        : clarify(i, null, "Deleted", i.kind === "action" ? { change: { status: "dropped" } } : {}),
+    );
 
   const ready = !!words && !busy;
+  // The sheet would cover the note.
+  const read = () => {
+    onLeave?.();
+    openDoc(i.path);
+  };
   const can = inboxChoices(i);
   const waitingFirst = can[0] === "waiting";
+  // A transcript becomes a meeting note, on the computer, rather than a task.
+  const tasks = can.includes("next");
   const next = () => make("Made a next action", "Next actions");
   const waiting = () => make("Waiting for someone", "Waiting for", "waiting-for");
   const kind = inboxItemKind(i);
@@ -315,7 +369,7 @@ function Choices({ i, onDone }: { i: InboxItem; onDone: () => void }) {
   if (making)
     return (
       <ProjectForm
-        start={words.split("\n")[0]}
+        start={capture ? captureTitle(i.text) : words.split("\n")[0]}
         busy={busy}
         onBack={() => setMaking(false)}
         onMake={(p) =>
@@ -336,48 +390,57 @@ function Choices({ i, onDone }: { i: InboxItem; onDone: () => void }) {
       <div className="m-kind">
         <Icon name={kind.icon} size={15} />
         {i.kind === "task" ? "Task to clarify" : kind.label}
-        {i.kind === "thought" && i.stamp && <span>{i.stamp}</span>}
+        {(i.kind === "thought" || capture) && i.stamp && <span>{i.stamp}</span>}
       </div>
-      <textarea
-        className="m-words-box"
-        aria-label="What to do, in your words"
-        rows={Math.min(6, Math.max(2, Math.ceil(text.length / 34), text.split("\n").length))}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-      />
-      {i.action && (
-        <button type="button" className="m-home m-from" title="Open this action’s initiative" onClick={() => openDoc(i.path)}>
-          <Icon name="note" size={18} />
-          <span>{i.action.initiative}</span>
-          <Icon name="chevright" size={16} />
-        </button>
+      {capture && <CaptureFile i={i} onRead={read} />}
+      {tasks && (
+        <>
+          <textarea
+            className="m-words-box"
+            aria-label="What to do, in your words"
+            rows={Math.min(6, Math.max(2, Math.ceil(text.length / 34), text.split("\n").length))}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          {i.action && (
+            <button type="button" className="m-home m-from" title="Open this action’s initiative" onClick={read}>
+              <Icon name="note" size={18} />
+              <span>{i.action.initiative}</span>
+              <Icon name="chevright" size={16} />
+            </button>
+          )}
+          <ProjectField value={project} onPick={setProject} />
+          <ContextField value={context ? [context] : []} onToggle={(c) => setContext(context === c ? null : c)} />
+          <DateRow
+            label="Due"
+            kind="due"
+            value={due}
+            picking={picking}
+            onPicking={setPicking}
+            choose={(d) => {
+              setPicking(false);
+              setDue(d);
+            }}
+          />
+          <EffortField value={effort} onPick={setEffort} />
+          <button
+            type="button"
+            className="m-primary"
+            disabled={!ready || (plain && !waitingFirst)}
+            title={
+              waitingFirst
+                ? "Make it a task on the Waiting for list"
+                : plain
+                  ? "Choose a project or a context first"
+                  : "Make it a next action"
+            }
+            onClick={() => void (waitingFirst ? waiting() : next())}
+          >
+            {waitingFirst ? "Waiting for" : "Next action"}
+          </button>
+          {plain && <p className="m-hint">Choose a project or a context to make it a next action, or:</p>}
+        </>
       )}
-      <ProjectField value={project} onPick={setProject} />
-      <ContextField value={context ? [context] : []} onToggle={(c) => setContext(context === c ? null : c)} />
-      <DateRow
-        label="Due"
-        kind="due"
-        value={due}
-        picking={picking}
-        onPicking={setPicking}
-        choose={(d) => {
-          setPicking(false);
-          setDue(d);
-        }}
-      />
-      <EffortField value={effort} onPick={setEffort} />
-      <button
-        type="button"
-        className="m-primary"
-        disabled={!ready || (plain && !waitingFirst)}
-        title={
-          waitingFirst ? "Make it a task on the Waiting for list" : plain ? "Choose a project or a context first" : "Make it a next action"
-        }
-        onClick={() => void (waitingFirst ? waiting() : next())}
-      >
-        {waitingFirst ? "Waiting for" : "Next action"}
-      </button>
-      {plain && <p className="m-hint">Choose a project or a context to make it a next action, or:</p>}
       <div className="m-chips m-actions" role="group" aria-label="Other choices">
         {waitingFirst && (
           <button
@@ -391,7 +454,7 @@ function Choices({ i, onDone }: { i: InboxItem; onDone: () => void }) {
             Next action
           </button>
         )}
-        {plain && (
+        {plain && tasks && (
           <button
             type="button"
             className="m-chip"
@@ -415,7 +478,7 @@ function Choices({ i, onDone }: { i: InboxItem; onDone: () => void }) {
             New project
           </button>
         )}
-        {!waitingFirst && (
+        {!waitingFirst && can.includes("waiting") && (
           <button
             type="button"
             className="m-chip"
@@ -427,56 +490,67 @@ function Choices({ i, onDone }: { i: InboxItem; onDone: () => void }) {
             Waiting for
           </button>
         )}
-        <button
-          type="button"
-          className="m-chip"
-          disabled={busy}
-          title="It’s done, or takes two minutes: take it out of the Inbox"
-          onClick={() => void isDone()}
-        >
-          <Icon name="check" size={15} />
-          Done
-        </button>
-        <button
-          type="button"
-          className="m-chip"
-          disabled={!ready}
-          title="Park it on the Someday / maybe list"
-          onClick={() => void make("Moved to Someday / maybe", "Next actions", "someday-maybe")}
-        >
-          <Icon name="someday" size={15} />
-          Someday / maybe
-        </button>
-        {can.includes("reference") && (
+        {can.includes("done") && (
+          <button
+            type="button"
+            className="m-chip"
+            disabled={busy}
+            title="It’s done, or takes two minutes: take it out of the Inbox"
+            onClick={() => void isDone()}
+          >
+            <Icon name="check" size={15} />
+            Done
+          </button>
+        )}
+        {can.includes("someday") && (
           <button
             type="button"
             className="m-chip"
             disabled={!ready}
-            title="Nothing to do, but worth keeping: add it to a note"
-            onClick={() => setFiling(true)}
+            title="Park it on the Someday / maybe list"
+            onClick={() => void make("Moved to Someday / maybe", "Next actions", "someday-maybe")}
           >
-            <Icon name="note" size={15} />
-            File as reference
+            <Icon name="someday" size={15} />
+            Someday / maybe
+          </button>
+        )}
+        {can.includes("reference") && (
+          <button
+            type="button"
+            className="m-chip"
+            disabled={capture ? busy : !ready}
+            title={capture ? "Keep it in Sources, and out of the Inbox" : "Nothing to do, but worth keeping: add it to a note"}
+            onClick={() => (capture ? void run(() => put(i, "inbox_keep", "Kept in Sources")) : setFiling(true))}
+          >
+            <Icon name={capture ? "source" : "note"} size={15} />
+            {capture ? "Keep in Sources" : "File as reference"}
           </button>
         )}
         <button
           type="button"
           className="m-chip"
           disabled={busy}
-          title={i.kind === "action" ? "Drop it: it stays on its initiative, marked dropped" : "Delete it from the Inbox"}
+          title={
+            capture
+              ? "Move its file to the Trash"
+              : i.kind === "action"
+                ? "Drop it: it stays on its initiative, marked dropped"
+                : "Delete it from the Inbox"
+          }
           onClick={() => void remove()}
         >
           <Icon name="trash" size={15} />
-          Delete
+          {capture ? "Move to the Trash" : "Delete"}
         </button>
       </div>
+      {capture && onComputer(can) && <p className="m-hint">{onComputer(can)}</p>}
     </>
   );
 }
 
 export const ClarifySheet = ({ i, onClose }: { i: InboxItem; onClose: () => void }) => (
   <Sheet label="Clarify" onClose={onClose}>
-    <Choices i={i} onDone={onClose} />
+    <Choices i={i} onDone={onClose} onLeave={onClose} />
   </Sheet>
 );
 

@@ -5,12 +5,13 @@
 //! The vault's files as sync sees them: what there is, what each says (by its hash), and pieces of
 //! them to send.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 
+use brainstead_core::links::nfc;
 use brainstead_core::vault::{is_note_ext, mtime_ms, rel_of};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -68,29 +69,91 @@ pub fn hash_file(path: &Path) -> std::io::Result<String> {
     Ok(crate::crypto::hex(&h.finalize()))
 }
 
-/// Whether a file goes to phones: `sources/` only when asked for.
-pub fn goes(rel: &str, sources: bool) -> bool {
-    sources || !rel.starts_with("sources/")
+/// The longest waiting capture sent: a longer one is named in the phone's Inbox, and read on the computer.
+const LONGEST: u64 = 5 << 20;
+
+/// A capture waiting in the computer's Inbox: an email, a chat or another file in `sources/`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Capture {
+    pub path: String,
+    /// What it is, as its row says ("Teams chat").
+    pub what: String,
+    pub stamp: Option<String>,
+}
+
+/// Which files go to phones.
+#[derive(Debug, Default)]
+pub struct Goes {
+    sources: bool,
+    /// Folders left out of Brainstead on the computer, by name.
+    excluded: Vec<String>,
+    /// Captures that can be read on a phone, sent though `sources/` isn't.
+    waiting: HashSet<String>,
+}
+
+impl Goes {
+    pub fn new(root: &Path, sources: bool, excluded: Vec<String>, captures: &[Capture]) -> Goes {
+        let short = |p: &str| inside(root, p).and_then(|p| fs::metadata(p).ok()).is_some_and(|m| m.len() <= LONGEST);
+        let reads = |p: &str| is_note_ext(p) || p.to_ascii_lowercase().ends_with(".txt");
+        let waiting = captures.iter().map(|c| &c.path).filter(|p| reads(p) && short(p)).cloned().collect();
+        Goes { sources, excluded, waiting }
+    }
+
+    /// Every file: what a phone has of its own copy.
+    pub fn all() -> Goes {
+        Goes { sources: true, ..Default::default() }
+    }
+
+    fn goes(&self, rel: &str) -> bool {
+        let folders = rel.rsplit_once('/').map_or("", |(f, _)| f);
+        if folders.split('/').any(|f| self.excluded.iter().any(|x| x == f)) {
+            return false;
+        }
+        self.sources || !rel.starts_with("sources/") || self.waiting.contains(rel)
+    }
+}
+
+/// Stands for a source's name as links give it, so a phone knows a link to one that stayed on the
+/// computer without being told the names of what's there.
+pub fn name_mark(link: &str) -> String {
+    let name = link.split(['#', '|']).next().unwrap_or(link);
+    let name = nfc(name.rsplit('/').next().unwrap_or(name).trim()).to_lowercase();
+    crate::crypto::hex(&Sha256::digest(name.strip_suffix(".md").unwrap_or(&name).as_bytes())[..5])
 }
 
 /// Stands for the names, times and lengths of what `list` would give, without reading a file: the same
 /// again means there's nothing new. An edit that changes neither time nor length is missed, so it only
 /// saves a list, and one is still made now and then.
-pub fn mark(root: &Path, sources: bool) -> Result<String, String> {
+pub fn mark(root: &Path, goes: &Goes, captures: &[Capture]) -> Result<String, String> {
     let mut h = Sha256::new();
     h.update(root.to_string_lossy().as_bytes());
-    for (rel, m) in files(root)?.iter().filter(|(rel, _)| goes(rel, sources)) {
+    for (rel, m) in files(root)?.iter().filter(|(rel, _)| goes.goes(rel)) {
         h.update(format!("\n{rel}\0{}\0{}", mtime_ms(m), m.len()).as_bytes());
+    }
+    for c in captures {
+        h.update(format!("\n\0{}", c.path).as_bytes());
     }
     Ok(crate::crypto::hex(&h.finalize()[..16]))
 }
 
-/// What there is under `root`. A file that can't be read (one still in the cloud) is left out, and
-/// named in the second list, so that its absence isn't taken for its deletion.
-pub fn list(root: &Path, sources: bool, hashes: &Hashes) -> Result<(List, Vec<String>), String> {
-    let (mut out, mut unread) = (List::new(), Vec::new());
+/// What there is under `root`.
+#[derive(Debug, Default)]
+pub struct Listing {
+    pub files: List,
+    /// There, but not readable now (still in the cloud, say): named, so that its absence isn't taken
+    /// for its deletion.
+    pub unread: Vec<String>,
+    /// The sources that don't go, by `name_mark`.
+    pub elsewhere: Vec<String>,
+}
+
+pub fn list(root: &Path, goes: &Goes, hashes: &Hashes) -> Result<Listing, String> {
+    let (mut out, mut unread, mut elsewhere) = (List::new(), Vec::new(), Vec::new());
     for (rel, m) in files(root)? {
-        if !goes(&rel, sources) {
+        if !goes.goes(&rel) {
+            if rel.starts_with("sources/") {
+                elsewhere.push(name_mark(&rel));
+            }
             continue;
         }
         let abs = root.join(&rel);
@@ -110,7 +173,7 @@ pub fn list(root: &Path, sources: bool, hashes: &Hashes) -> Result<(List, Vec<St
         }
         out.insert(rel, Listed { n: at.1, t: at.0, v });
     }
-    Ok((out, unread))
+    Ok(Listing { files: out, unread, elsewhere })
 }
 
 /// Part of a file wanted: from this byte on.
@@ -135,7 +198,7 @@ pub struct Piece {
 }
 
 /// The files wanted, in order, as far as one reply goes: at least a piece of the first.
-pub fn pieces(root: &Path, sources: bool, wants: &[Want]) -> Result<Vec<Piece>, String> {
+pub fn pieces(root: &Path, goes: &Goes, wants: &[Want]) -> Result<Vec<Piece>, String> {
     let real = root.canonicalize().map_err(|e| e.to_string())?;
     let (mut left, mut out) = (PIECE, Vec::new());
     for w in wants {
@@ -144,7 +207,7 @@ pub fn pieces(root: &Path, sources: bool, wants: &[Want]) -> Result<Vec<Piece>, 
         }
         let none = || Piece { path: w.path.clone(), from: w.from, data: String::new(), end: true, gone: true };
         // Where it really is: a link could lead out of the vault.
-        let abs = inside(root, &w.path).filter(|_| goes(&w.path, sources)).and_then(|p| p.canonicalize().ok()).filter(|p| {
+        let abs = inside(root, &w.path).filter(|_| goes.goes(&w.path)).and_then(|p| p.canonicalize().ok()).filter(|p| {
             p.is_file() && p.strip_prefix(&real).is_ok_and(|r| inside(&real, &r.to_string_lossy().replace('\\', "/")).is_some())
         });
         let Some(abs) = abs else {
