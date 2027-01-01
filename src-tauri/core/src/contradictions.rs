@@ -656,8 +656,92 @@ pub fn parse_answer_lines<T: for<'de> Deserialize<'de>>(text: &str) -> Option<Ve
     (!v.is_empty()).then_some(v)
 }
 
-/// Claims on a wiki page whose line has no citation: neither a link nor a `sources:` entry it
-/// could rest on. Found where the quote's first words are.
+/// Whether a line near a claim says where it's from: a link to a dated source or a file, one in
+/// brackets or after a dash, or a web link. A page merely mentioned there isn't a citation.
+fn cites(line: &str) -> bool {
+    static CITES: LazyLock<regex::Regex> = LazyLock::new(|| {
+        regex::Regex::new(r"\(\[\[|— \[\[|\]\(|\[\[[^\]|]*(?:\d{4}-\d{2}-\d{2}|\.(?:pdf|docx|pptx|xlsx|jpg|png)\b)").unwrap()
+    });
+    CITES.is_match(line)
+}
+
+/// A heading's level, 0 for any other line.
+fn level(line: &str) -> usize {
+    let n = line.len() - line.trim_start_matches('#').len();
+    if line[n..].starts_with(' ') {
+        n
+    } else {
+        0
+    }
+}
+
+/// Whether the claim on line `i` has a citation: on its own line, in the rest of its paragraph or
+/// list item (a decision's quote and source are the bullet under it), in an item it's under, or in the
+/// `Source:` line or the heading of a section it's in. A heading has its section's.
+fn cited(lines: &[&str], i: usize) -> bool {
+    let line = lines[i];
+    if line.contains("[[") || line.contains("](") {
+        return true;
+    }
+    let own = level(line);
+    if own > 0 && lines[i + 1..].iter().take_while(|l| level(l) == 0 || level(l) > own).any(|l| cites(l)) {
+        return true;
+    }
+    let indent = |l: &str| l.len() - l.trim_start().len();
+    let item = |l: &str| {
+        let t = l.trim_start();
+        let digits = t.trim_start_matches(|c: char| c.is_ascii_digit());
+        t.starts_with("- ") || t.starts_with("* ") || t.starts_with("+ ") || (digits.len() < t.len() && digits.starts_with(". "))
+    };
+    // A table's rows each stand alone.
+    let ends = |l: &str| l.trim().is_empty() || level(l) > 0 || l.trim_start().starts_with('|');
+    if !ends(line) {
+        // Up to where its paragraph or item starts.
+        let mut start = i;
+        while start > 0 && !item(lines[start]) && !ends(lines[start - 1]) {
+            start -= 1;
+        }
+        let depth = indent(lines[start]);
+        let listed = item(lines[start]);
+        let rest = lines[start + 1..].iter().take_while(|l| !ends(l) && if item(l) { listed && indent(l) > depth } else { true });
+        if cites(lines[start]) || rest.into_iter().any(|l| cites(l)) {
+            return true;
+        }
+        // The items it's under.
+        let mut depth = depth;
+        for l in lines[..start].iter().rev().take_while(|l| listed && !ends(l)) {
+            if item(l) && indent(l) < depth {
+                depth = indent(l);
+                if cites(l) {
+                    return true;
+                }
+            }
+        }
+    }
+    let mut under = if own > 0 { own } else { usize::MAX };
+    for h in (0..i).rev() {
+        let n = level(lines[h]);
+        if n == 0 || n >= under {
+            continue;
+        }
+        under = n;
+        let source = |l: &&str| l.trim_start_matches('*').to_ascii_lowercase().starts_with("source") && l.contains("[[");
+        if cites(lines[h]) || lines[h + 1..].iter().take_while(|l| level(l) == 0).any(source) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Whether a page is the summary of one source: in wiki/summaries/, naming just that one in its
+/// `sources:`. Everything on it is from there, so its lines needn't each say so.
+fn summarises_one(page: &str, text: &str) -> bool {
+    let links = |t: &str| t.matches("[[").count();
+    page.starts_with("wiki/summaries/") && links(crate::lint::sources_block(crate::lint::frontmatter_block(text))) == 1
+}
+
+/// Claims on a wiki page with no citation (`cited`), leaving out the summary of a single source.
+/// Found where the quote's first words are.
 pub fn uncited(claims: &[Dated], texts: &HashMap<String, String>) -> Vec<(String, String)> {
     let mut out = Vec::new();
     // Each page's lines as words, worked out once however many claims the page has.
@@ -665,17 +749,17 @@ pub fn uncited(claims: &[Dated], texts: &HashMap<String, String>) -> Vec<(String
     for d in claims {
         let Some(text) = texts.get(&d.claim.page) else { continue };
         let words = quote_words(&d.claim.quote);
-        if words.is_empty() {
+        if words.is_empty() || summarises_one(&d.claim.page, text) {
             continue;
         }
         let head = words.iter().take(4).cloned().collect::<Vec<_>>().join(" ");
         let lines = pages
             .entry(d.claim.page.as_str())
             .or_insert_with(|| crate::lint::body(text).lines().map(|l| (l, quote_words(l).join(" "))).collect());
-        let line = lines.iter().find(|(_, w)| w.contains(&head)).map(|(l, _)| *l);
-        if let Some(l) = line {
-            if !l.contains("[[") && !l.contains("](") {
-                out.push((d.claim.page.clone(), l.trim().chars().take(160).collect()));
+        if let Some(i) = lines.iter().position(|(_, w)| w.contains(&head)) {
+            let all: Vec<&str> = lines.iter().map(|(l, _)| *l).collect();
+            if !cited(&all, i) {
+                out.push((d.claim.page.clone(), all[i].trim().chars().take(160).collect()));
             }
         }
     }
@@ -916,7 +1000,7 @@ mod tests {
     #[test]
     fn uncited_lines() {
         let texts =
-            HashMap::from([("p".to_string(), "---\nx: 1\n---\nLaunch is on 14 November.\nOwner is Maya ([[Steerco]]).\n".to_string())]);
+            HashMap::from([("p".to_string(), "---\nx: 1\n---\nLaunch is on 14 November.\n\nOwner is Maya ([[Steerco]]).\n".to_string())]);
         let d = |q: &str| Dated {
             claim: Claim {
                 page: "p".into(),
@@ -931,6 +1015,79 @@ mod tests {
         assert_eq!(
             uncited(&[d("Launch is on 14 November"), d("Owner is Maya")], &texts),
             [("p".to_string(), "Launch is on 14 November.".to_string())]
+        );
+    }
+
+    #[test]
+    fn a_summary_of_one_source_is_cited() {
+        let page = |sources: &str| format!("---\ntype: summary\nsources: [{sources}]\n---\nLaunch is on 14 November.\n");
+        let one = page("\"[[Plan.pdf]]\"");
+        assert!(summarises_one("wiki/summaries/Plan.pdf.md", &one));
+        assert!(!summarises_one("wiki/entities/Orbit App.md", &one));
+        assert!(!summarises_one("wiki/summaries/Plan.pdf.md", &page("\"[[Plan.pdf]]\", \"[[Steerco]]\"")));
+        assert!(!summarises_one("wiki/summaries/Plan.pdf.md", &page("")));
+    }
+
+    #[test]
+    fn a_citation_near_the_claim_counts() {
+        let page = "\
+Maya owns the plan that
+[[Orbit App]] is replacing.
+
+## Current state
+
+From [[Meeting. Steerco - 2026-08-24]]: Lena asked whether
+she could run it herself.
+
+- Scale is 25,000 lines
+- Budget is agreed ([[Steerco]])
+- From [[1-1. Maya - 2026-08-01]]:
+  - Hiring starts in May
+
+| Build | 30% |
+| Run | 20% ([[Rates.pdf]]) |
+
+## Decisions
+
+- 2026-11-17 — Left out of the launch ^d-1
+  - \"confirmed\" — [[Email. Launch - 2026-11-17]]
+- 2026-11-18 — Nobody said why ^d-2
+
+## Timeline
+
+### 2026-11-23 — Press release agreed
+Source: [[Meeting. Launch - 2026-11-23]]
+
+- Maya sends the template
+
+#### Later
+
+The template is two pages.
+
+### 2026-11-24 — Nothing behind this
+Just a line.
+
+## Costs ([[Rates.pdf]])
+
+### Running
+
+A fifth of the build.";
+        let lines: Vec<&str> = page.lines().collect();
+        let none: Vec<&str> = (0..lines.len())
+            .filter(|i| level(lines[*i]) != 2 && !lines[*i].is_empty())
+            .filter(|i| !cited(&lines, *i))
+            .map(|i| lines[i])
+            .collect();
+        assert_eq!(
+            none,
+            [
+                "Maya owns the plan that",
+                "- Scale is 25,000 lines",
+                "| Build | 30% |",
+                "- 2026-11-18 — Nobody said why ^d-2",
+                "### 2026-11-24 — Nothing behind this",
+                "Just a line.",
+            ]
         );
     }
 }
