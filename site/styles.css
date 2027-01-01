@@ -837,6 +837,38 @@ a.level:hover .mini {
   font-size: 16px;
   font-weight: 500;
 }
+.level.wide {
+  grid-column: 1 / -1;
+  flex-direction: row;
+}
+.level.wide .level-copy {
+  flex: 1 1 50%;
+}
+.level.wide .level-shot {
+  flex: 1 1 50%;
+  height: 290px;
+  margin: 0;
+  padding: 26px 26px 0;
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  border-top: 0;
+  border-left: 1px solid var(--line);
+}
+.level.wide .device {
+  width: 168px;
+  align-self: flex-start;
+}
+@media (max-width: 760px) {
+  .level.wide {
+    flex-direction: column;
+  }
+  .level.wide .level-shot {
+    flex: none;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
 /* Learn: the tutorials on the home page. */
 .learn {
   padding: 96px 0 0;

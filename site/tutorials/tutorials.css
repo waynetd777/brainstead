@@ -665,3 +665,17 @@
     font-size: 18px;
   }
 }
+
+/* Phone screens, one or two side by side. */
+.phones {
+  display: flex;
+  justify-content: center;
+  gap: 28px;
+}
+.phones .device {
+  width: min(280px, calc(50% - 14px));
+  height: auto;
+}
+.phones .device:only-child {
+  width: min(280px, 72%);
+}
