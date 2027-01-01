@@ -15,6 +15,7 @@ import { nav, openDoc } from "../../nav";
 import { taskDateByEmoji } from "../../taskDates";
 import { TaskDateChip } from "../Markdown";
 import { parseWikilink, wikiLabel } from "../wikilinks";
+import { linkToOpen } from "../../teamsLink";
 import { durationText, Link, toText, typeOf, Value } from "./values";
 
 export function DvLink({ link }: { link: Link }) {
@@ -85,7 +86,7 @@ function Piece({ p, done }: { p: string; done: boolean }) {
         href={m[2]}
         onClick={(e) => {
           e.preventDefault();
-          if (/^(https?:|mailto:)/.test(m[2])) void openUrl(m[2]);
+          if (/^(https?:|mailto:)/.test(m[2])) void openUrl(linkToOpen(m[2]));
         }}
       >
         {m[1]}

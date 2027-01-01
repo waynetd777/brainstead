@@ -373,7 +373,7 @@ pub fn chat_capture(conv: &Conv, day_msgs: &[ChatMessage], me: &str, url_base: &
         .collect();
     Some(Capture::Teams(Thread {
         continues: None,
-        url: format!("{url_base}/_#/conversations/{}", urlencode(&conv.id)),
+        url: super::reply::chat_link(url_base, "", &conv.id),
         title,
         kind: Some("chat".into()),
         messages,

@@ -170,9 +170,18 @@ pub fn message_id(url: &str) -> Option<String> {
     (!id.is_empty()).then_some(id)
 }
 
-/// The Teams conversation id a synced chat's link opens (`…/_#/conversations/<id>`).
+/// The link that opens a chat in Teams on the web, `query` (`?…`, or empty) before its route. It's
+/// where Microsoft's own chat link (`/l/chat/<id>/conversations`) goes once the web app is chosen, so
+/// it skips the page that offers the desktop app. Older captures have `/_#/conversations/<id>`, which
+/// Teams no longer opens (D-20270101-02): src/teamsLink.ts corrects those as they're clicked.
+pub fn chat_link(base: &str, query: &str, conversation: &str) -> String {
+    format!("{}/_{query}#/l/chat/{}/conversations", base.trim_end_matches('/'), super::fetch::urlencode(conversation))
+}
+
+/// The Teams conversation id a synced chat's link opens: `…/_#/l/chat/<id>/conversations`, or an
+/// older capture's `…/_#/conversations/<id>`.
 pub fn conversation_id(url: &str) -> Option<String> {
-    let (_, rest) = url.split_once("/conversations/")?;
+    let (_, rest) = url.split_once("/l/chat/").or_else(|| url.split_once("/conversations/"))?;
     let id = decode(rest.split(['?', '&', '/']).next()?);
     id.contains(':').then_some(id)
 }
@@ -445,17 +454,14 @@ pub fn leave_for_teams(data: &Path, url: &str, conversation: &str, text: &str, n
     let key = fresh_key();
     let w = Waiting { conversation: conversation.to_string(), text: reply_plain(text), html: reply_body_html(text), at: now };
     std::fs::write(dir.join(format!("{key}.json")), serde_json::to_vec(&w).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-    Ok(teams_link(url, &key))
+    Ok(teams_link(url, conversation, &key))
 }
 
-/// The chat's link with the key on it, before the `#` route so Teams' routing keeps the chat.
-pub fn teams_link(url: &str, key: &str) -> String {
-    let (before, route) = url.split_once('#').map(|(a, b)| (a, Some(b))).unwrap_or((url, None));
-    let sep = if before.contains('?') { '&' } else { '?' };
-    match route {
-        Some(r) => format!("{before}{sep}brainstead-reply={key}#{r}"),
-        None => format!("{before}{sep}brainstead-reply={key}"),
-    }
+/// The link that opens `conversation` with the key on it, on the site the chat's own link (`url`) is
+/// on. The key goes before the `#` route so Teams' routing keeps the chat.
+pub fn teams_link(url: &str, conversation: &str, key: &str) -> String {
+    let base = url.split("/_").next().unwrap_or(url);
+    chat_link(base, &format!("?brainstead-reply={key}"), conversation)
 }
 
 /// The native host's `reply-draft` (from the Teams extension only): the reply left under `key`,
@@ -530,7 +536,13 @@ mod tests {
         let t = "https://teams.microsoft.com/_#/conversations/19%3Aabc%40thread.v2";
         assert_eq!(conversation_id(t).as_deref(), Some("19:abc@thread.v2"));
         assert_eq!(conversation_id("https://teams.microsoft.com/v2/"), None);
-        assert_eq!(teams_link(t, "k1"), "https://teams.microsoft.com/_?brainstead-reply=k1#/conversations/19%3Aabc%40thread.v2");
+        let now = "https://teams.cloud.microsoft/_#/l/chat/19%3Aabc%40thread.v2/conversations";
+        assert_eq!(chat_link("https://teams.cloud.microsoft", "", "19:abc@thread.v2"), now);
+        assert_eq!(conversation_id(now).as_deref(), Some("19:abc@thread.v2"));
+        // An older capture's link and a new one both give the link Teams opens.
+        let opened = "/_?brainstead-reply=k1#/l/chat/19%3Aabc%40thread.v2/conversations";
+        assert_eq!(teams_link(t, "19:abc@thread.v2", "k1"), format!("https://teams.microsoft.com{opened}"));
+        assert_eq!(teams_link(now, "19:abc@thread.v2", "k1"), format!("https://teams.cloud.microsoft{opened}"));
     }
 
     #[test]

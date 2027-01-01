@@ -416,7 +416,46 @@ async function replyNotTyped(tabId, why) {
     .catch(() => {});
 }
 
-async function typeReply(tabId, url) {
+/** Resolves true when `tabId` starts showing the page it's being sent to, false after `ms`. */
+function moved(tabId, ms) {
+  return new Promise((resolve) => {
+    const done = (yes) => {
+      clearTimeout(timer);
+      chrome.webNavigation.onCommitted.removeListener(on);
+      resolve(yes);
+    };
+    const on = (d) => {
+      if (d.tabId === tabId && d.frameId === 0) done(true);
+    };
+    const timer = setTimeout(() => done(false), ms);
+    chrome.webNavigation.onCommitted.addListener(on);
+  });
+}
+
+/** Opens the reply's link in a Teams tab that's already open and closes the new one, giving the tab
+ *  the chat is in: `newId` still when there's no other, or using it would interrupt something. */
+async function openTab(newId, url) {
+  try {
+    const newTab = await chrome.tabs.get(newId);
+    const tabs = (await chrome.tabs.query({})).filter((t) => TEAMS_HOST_RE.test(t.url || ""));
+    for (const t of globalThis.brainsteadReply.reusable(tabs, newTab)) {
+      const [r] = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: globalThis.brainsteadReply.free }).catch(() => []);
+      if (!r?.result) continue;
+      // The new tab goes only once the other has left its page: Teams can hold it back with a question.
+      const left = moved(t.id, 10000);
+      await chrome.tabs.update(t.id, { url, active: true });
+      if (!(await left)) return newId;
+      await chrome.windows.update(t.windowId, { focused: true }).catch(() => {});
+      await chrome.tabs.remove(newId).catch(() => {});
+      return t.id;
+    }
+  } catch {
+    // The new tab does as well.
+  }
+  return newId;
+}
+
+async function typeReply(openedIn, url) {
   const key = globalThis.brainsteadReply.keyOf(url);
   if (!key || replying.has(key)) return;
   replying.add(key);
@@ -424,19 +463,28 @@ async function typeReply(tabId, url) {
   try {
     reply = await sendToBrainstead({ type: "reply-draft", key });
   } catch (err) {
-    return replyNotTyped(tabId, err instanceof Error ? err.message : String(err));
+    return replyNotTyped(openedIn, err instanceof Error ? err.message : String(err));
   }
-  if (!(await loaded(tabId))) return replyNotTyped(tabId, "the chat didn't finish loading");
-  try {
-    const [r] = await chrome.scripting.executeScript({
-      target: { tabId },
-      func: globalThis.brainsteadReply.fill,
-      args: [reply.html, reply.text, reply.conversation],
-    });
-    if (!r?.result?.ok) await replyNotTyped(tabId, r?.result?.why || "no answer from the page");
-  } catch (err) {
-    await replyNotTyped(tabId, err instanceof Error ? err.message : String(err));
+  const tabId = await openTab(openedIn, url);
+  // Teams can move to its other address (teams.microsoft.com to teams.cloud.microsoft) as it opens,
+  // which ends a fill already waiting in the page: it's started again in the page that replaced it.
+  let why = "no answer from the page";
+  for (let i = 0; i < 3; i++) {
+    if (!(await loaded(tabId))) return replyNotTyped(tabId, "the chat didn't finish loading");
+    try {
+      const [r] = await chrome.scripting.executeScript({
+        target: { tabId },
+        func: globalThis.brainsteadReply.fill,
+        args: [reply.html, reply.text, reply.conversation],
+      });
+      if (r?.result?.ok) return;
+      if (r?.result) return replyNotTyped(tabId, r.result.why);
+    } catch (err) {
+      why = err instanceof Error ? err.message : String(err);
+    }
+    await new Promise((r) => setTimeout(r, 1000));
   }
+  await replyNotTyped(tabId, why);
 }
 
 chrome.webNavigation.onBeforeNavigate.addListener(

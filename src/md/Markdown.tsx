@@ -45,6 +45,7 @@ import { imageSize, parseWikilink, remarkWikilinks, WikiTarget } from "./wikilin
 import { ErrorBoundary } from "../ErrorBoundary";
 import { useVaultVersion } from "../state";
 import { vaultFile } from "../platform";
+import { linkToOpen } from "../teamsLink";
 
 const WIKI_IN_TEXT = /!?\\?\[\\?\[([^[\]\n]+?)\\?\]\\?\]/g;
 
@@ -403,7 +404,7 @@ function MarkdownView({ content, path, root, q, onTick, cites, onCites, scripts 
               title={href}
               onClick={(e) => {
                 e.preventDefault();
-                void openUrl(href);
+                void openUrl(linkToOpen(href));
               }}
             >
               {children}

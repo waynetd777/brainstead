@@ -18,6 +18,24 @@
     return m ? m[1] : null;
   }
 
+  /** The Teams tabs a reply could open in instead of `newTab`, which Brainstead's link just opened:
+   *  the one used last first. Never one playing sound (a call), nor one Chrome has put to sleep. */
+  function reusable(tabs, newTab) {
+    return tabs
+      .filter((t) => t.id !== newTab.id && t.incognito === newTab.incognito && !t.audible && !t.discarded && !keyOf(t.url))
+      .sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
+  }
+
+  /** In the page: whether opening another chat here, which loads the page again, interrupts nothing:
+   *  it's Teams itself, not in a call, and its message box (if it shows one) is empty. */
+  function free() {
+    if (!document.querySelector('[data-tid="experience-layout"], [data-tid="app-layout-area--main"]')) return false;
+    // Every chat's header has `chat-calling-meeting-buttons`, which start a call: they aren't one.
+    if (document.querySelector('#hangup-button, [data-tid^="hangup"], [data-tid^="calling-"]')) return false;
+    const boxes = document.querySelectorAll('[data-tid="ckeditor"][contenteditable="true"], div[contenteditable="true"][role="textbox"]');
+    return [...boxes].every((b) => !(b.innerText || b.textContent || "").trim());
+  }
+
   /** In the page: waits until Teams shows `conversation` (the chat the reply belongs to, e.g.
    *  `19:…@unq.gbl.spaces`) with its message box, then types the reply into it, unsent. Types
    *  nothing unless the page shows that chat is the one open: Teams can show the last chat's box
@@ -36,8 +54,12 @@
           .toLowerCase()
           .includes(f),
       );
-    // The chat open now is this one when the address names it, or the chat list's selected item does.
-    const isOpen = () => {
+    // The chat open now is the one the Send button beside the box belongs to. Without that, it's this
+    // one when the address names it, or the chat list's selected item does (older versions of Teams).
+    const isOpen = (box) => {
+      const footer = box?.closest('[data-tid="chat-pane-compose-message-footer"]');
+      const sends = footer?.querySelector("[data-track-thread-id]")?.getAttribute("data-track-thread-id");
+      if (sends) return names(sends);
       let at = location.href;
       try {
         at = decodeURIComponent(at);
@@ -61,7 +83,7 @@
     let open = false;
     for (let i = 0; i < tries && !(box && open); i++) {
       box = find();
-      open = isOpen();
+      open = isOpen(box);
       if (!(box && open)) await sleep(every);
     }
     if (!box) return { ok: false, why: "Teams didn't show the chat's message box" };
@@ -70,7 +92,7 @@
     // then check again that it's still this chat.
     await sleep(settle);
     box = find() || box;
-    if (!isOpen()) return { ok: false, why: "Teams moved to another chat, so nothing was typed" };
+    if (!isOpen(box)) return { ok: false, why: "Teams moved to another chat, so nothing was typed" };
     if (typed(box)) return { ok: false, why: "the message box already had something in it" };
     // The cursor at the end of the box, where the editor looks for it when text comes in.
     const toEnd = () => {
@@ -122,5 +144,5 @@
     return typed(box) ? { ok: true } : { ok: false, why: "Teams didn't take the text" };
   }
 
-  globalThis.brainsteadReply = { keyOf, fill };
+  globalThis.brainsteadReply = { keyOf, reusable, free, fill };
 })();

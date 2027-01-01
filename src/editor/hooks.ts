@@ -16,6 +16,7 @@ import { openDoc } from "../nav";
 import { reportEditError } from "../taskModel";
 import type { EditorHooks } from "./Editor";
 import { vaultFile } from "../platform";
+import { linkToOpen } from "../teamsLink";
 
 /** The embed for an image saved at a vault path, as markdown vault editors write it. */
 export const imageEmbed = (rel: string) => `![[${rel}]]`;
@@ -57,7 +58,7 @@ export function appHooks(path: string, root: string, pickDate?: EditorHooks["pic
     },
     openLink(target, wiki) {
       if (!wiki) {
-        if (/^(https?:|mailto:)/.test(target)) void openUrl(target);
+        if (/^(https?:|mailto:)/.test(target)) void openUrl(linkToOpen(target));
         else void api.linksResolve([safeDecode(target.split("#")[0])]).then(([p]) => p && openDoc(p));
         return;
       }
