@@ -35,7 +35,7 @@
     "d3-force": "^3.0.1",
     "github-slugger": "^2.0.0",
     "hast-util-to-string": "^3.0.1",
-    "katex": "^0.19.2",
+    "katex": "^0.19.4",
     "luxon": "^3.7.2",
     "mdast-util-find-and-replace": "^3.0.5",
     "mermaid": "^12.4.1",
@@ -71,7 +71,7 @@
     "stylelint": "^18.3.0",
     "stylelint-config-standard": "^41.1.0",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.77.0",
+    "typescript-eslint": "^8.79.0",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
   },
