@@ -46,6 +46,8 @@ The **?** at the top of each screen shows this same guide in the app (`mobile/sr
 
 ## Search
 
+- Before you type, **Recent** shows the notes you opened last on this device, then others changed lately.
+- **Bookmarks** shows the ones in the computer’s sidebar. Tap a bookmark’s × to remove it; the note stays.
 - Finds words in every note, wiki page and task on this device.
 - **+word** must be there, **-word** mustn’t, **“exact phrase”** finds the words together, and **OR** finds either.
 - **tag:hiring**, **since:2026-09** and **before:2026-10** narrow it.
@@ -53,6 +55,7 @@ The **?** at the top of each screen shows this same guide in the app (`mobile/sr
 ## Notes
 
 - A long note opens at its start straight away, and the rest follows while you read.
+- Tap the pin to bookmark a note, or to remove its bookmark.
 - Tap the magnifying glass to find words in a note.
 - Tap the share button to send it as a PDF or markdown.
 - Tap a picture or diagram to see it full screen, and pinch to zoom.

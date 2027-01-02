@@ -4,6 +4,7 @@
 
 // Pairing with the computer, in the app. The same exports as ../link.ts, which is the prototype's.
 
+import { forgetOpened } from "../bookmarks";
 import { invoke } from "@tauri-apps/api/core";
 import { Store, useStore } from "../../../src/store";
 import type { Found } from "../link";
@@ -55,6 +56,7 @@ export const start = () => {
 
 export async function unpair(): Promise<void> {
   await invoke("sync_unpair");
+  forgetOpened();
   // Nothing of the old notes stays in the page.
   location.reload();
 }

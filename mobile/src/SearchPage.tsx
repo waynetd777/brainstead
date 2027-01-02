@@ -11,30 +11,48 @@ import { dropLeadingHeading, plainSegments } from "../../src/md/plainText";
 import { openDoc } from "../../src/nav";
 import { lastSeen, useVaultVersion } from "../../src/state";
 import { ago, LAYER_LABEL, useDebounced } from "../../src/ui";
+import { openedLately, setBookmark, useBookmarks } from "./bookmarks";
 import { said } from "./lab";
 import { Loading } from "./Loading";
 
-const RECENT = 30;
+/** How many of each are shown. */
+const OPENED = 10;
+const CHANGED = 20;
 const SEEN = "m-recent";
+interface Recent {
+  opened: FileSummary[];
+  changed: FileSummary[];
+}
 
-/** Search, and the notes changed most recently until something is typed. */
+type Side = "recent" | "bookmarks";
+const SIDE = "brainstead-mobile-search";
+
+/** Search, and until something is typed, the notes opened and changed lately or the bookmarks. */
 export function SearchPage({ asked }: { asked?: string }) {
   const [text, setText] = useState(asked ?? "");
   const q = useDebounced(text.trim());
   const v = useVaultVersion();
   const [found, setFound] = useState<{ q: string; r: SearchResults } | null>(null);
-  const [recent, setRecent] = useState<FileSummary[] | null>(() => lastSeen.get(SEEN));
+  const [side, setSide] = useState<Side>(() => (localStorage.getItem(SIDE) === "bookmarks" ? "bookmarks" : "recent"));
+  const turn = (to: Side) => {
+    setSide(to);
+    localStorage.setItem(SIDE, to);
+  };
   const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
     if (asked !== undefined) setText(asked);
   }, [asked]);
   useEffect(() => {
+    if (!q) return setFailed(null);
     let live = true;
-    const go = q
-      ? api.search(q, [], 60).then((r) => live && setFound({ q, r }))
-      : // Only these, not the whole list: that's seconds on a slow phone.
-        invoke<FileSummary[]>("files_list", { layer: null, recent: RECENT }).then((r) => live && setRecent(lastSeen.set(SEEN, r)));
-    go.then(() => live && setFailed(null)).catch((e) => live && setFailed(said(e)));
+    api
+      .search(q, [], 60)
+      .then((r) => {
+        if (!live) return;
+        setFound({ q, r });
+        setFailed(null);
+      })
+      .catch((e) => live && setFailed(said(e)));
     return () => {
       live = false;
     };
@@ -60,7 +78,7 @@ export function SearchPage({ asked }: { asked?: string }) {
         )}
       </div>
       {failed && <p className="m-empty">{failed}</p>}
-      {!failed && (q ? found?.q !== q : !recent) && <Loading what={q ? "Searching…" : "Loading…"} />}
+      {!failed && q && found?.q !== q && <Loading what="Searching…" />}
       {!failed && q && found && (
         <>
           <h3 className="m-band" role="status">
@@ -92,23 +110,113 @@ export function SearchPage({ asked }: { asked?: string }) {
           </ul>
         </>
       )}
-      {!failed && !q && recent && (
+      {!q && (
         <>
-          <h3 className="m-band">Changed recently</h3>
-          <ul className="m-rows">
-            {recent.map((f) => (
-              <li key={f.path}>
-                <button type="button" className="m-hit" title={`Open ${f.title}`} onClick={() => openDoc(f.path)}>
-                  <b>{f.title}</b>
-                  <small>
-                    {LAYER_LABEL[f.layer]} · {ago(f.mtime)}
-                  </small>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className="m-seg m-sides" role="group" aria-label="Show">
+            <button
+              type="button"
+              aria-pressed={side === "recent"}
+              title="Show notes opened or changed lately"
+              onClick={() => turn("recent")}
+            >
+              Recent
+            </button>
+            <button type="button" aria-pressed={side === "bookmarks"} title="Show your bookmarks" onClick={() => turn("bookmarks")}>
+              Bookmarks
+            </button>
+          </div>
+          {side === "bookmarks" ? <Bookmarks /> : <RecentNotes />}
         </>
       )}
     </>
+  );
+}
+
+/** The notes opened here lately, then the others changed lately. */
+function RecentNotes() {
+  const v = useVaultVersion();
+  const [recent, setRecent] = useState<Recent | null>(() => lastSeen.get(SEEN));
+  const [failed, setFailed] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    // Only these, not the whole list of files: that's a while on a slow phone.
+    invoke<Recent>("files_recent", { opened: openedLately(), changed: CHANGED })
+      .then((r) => {
+        if (!live) return;
+        setRecent(lastSeen.set(SEEN, r));
+        setFailed(null);
+      })
+      .catch((e) => live && setFailed(said(e)));
+    return () => {
+      live = false;
+    };
+  }, [v]);
+  if (failed) return <p className="m-empty">{failed}</p>;
+  if (!recent) return <Loading what="Loading…" />;
+  return (
+    <>
+      <Files name="Opened recently" files={recent.opened.slice(0, OPENED)} />
+      <Files name="Changed recently" files={recent.changed} when />
+    </>
+  );
+}
+
+function Files({ name, files, when }: { name: string; files: FileSummary[]; when?: boolean }) {
+  if (!files.length) return null;
+  return (
+    <>
+      <h3 className="m-band">{name}</h3>
+      <ul className="m-rows">
+        {files.map((f) => (
+          <li key={f.path}>
+            <button type="button" className="m-hit" title={`Open ${f.title}`} onClick={() => openDoc(f.path)}>
+              <b>{f.title}</b>
+              <small>
+                {LAYER_LABEL[f.layer]}
+                {when && ` · ${ago(f.mtime)}`}
+              </small>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** As the desktop's sidebar lists them (src/Sidebar.tsx). */
+function Bookmarks() {
+  const { all, failed } = useBookmarks();
+  if (failed) return <p className="m-empty">{failed}</p>;
+  if (!all) return <Loading what="Loading…" />;
+  if (!all.length) return <p className="m-empty">No bookmarks yet. Open a note and tap the pin at the top to keep it here.</p>;
+  return (
+    <ul className="m-rows m-marks">
+      {all.map((b) => (
+        <li key={b.target}>
+          <button
+            type="button"
+            className="m-notelink"
+            disabled={!b.path}
+            title={b.path ? `Open ${b.title}` : b.away ? "On your computer" : "No note has this name"}
+            onClick={() => b.path && openDoc(b.path)}
+          >
+            <Icon name="pin" size={18} />
+            <span>
+              {b.title}
+              {!b.path && <small>{b.away ? "On your computer" : "Renamed or deleted"}</small>}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="m-icon"
+            aria-label={`Remove the bookmark for ${b.title}`}
+            title="Remove the bookmark; the note stays"
+            onClick={() => void setBookmark({ target: b.target }, false)}
+          >
+            <Icon name="x" size={18} />
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }

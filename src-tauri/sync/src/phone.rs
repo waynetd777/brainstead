@@ -16,6 +16,7 @@ use brainstead_core::dataview::{parse_page, DvLink, DvPage};
 use brainstead_core::inbox::InboxItem;
 use brainstead_core::index::Index;
 use brainstead_core::initiatives::{self, ActionEdit};
+use brainstead_core::lists::{self, BOOKMARKS};
 use brainstead_core::tasks::{in_quote, parse_line};
 use brainstead_core::vault::Vault;
 use brainstead_core::write::{self, Around, DateKind, WriteError};
@@ -273,6 +274,11 @@ impl Phone {
         })
     }
 
+    /// The bookmarks note's text.
+    fn bookmarked(&self) -> String {
+        fs::read_to_string(self.vault.root.join(BOOKMARKS)).unwrap_or_default()
+    }
+
     /// Where a link goes when it's to a source that stayed on the computer: opened, it says so.
     fn elsewhere(&self, link: &str) -> Option<String> {
         let name = link.split(['#', '|']).next().unwrap_or(link);
@@ -351,17 +357,66 @@ impl Phone {
                 #[derive(Deserialize)]
                 struct A {
                     layer: Option<String>,
-                    /// Only this many, those changed last: Search shows them before anything is typed.
-                    recent: Option<usize>,
                 }
                 let a: A = take(args)?;
+                give(self.index.list(a.layer.as_deref()).map_err(io)?)
+            }
+            // What Search shows before anything is typed: the notes `opened` here that are still here,
+            // in that order, and the others changed last.
+            "files_recent" => {
+                #[derive(Deserialize)]
+                struct A {
+                    opened: Vec<String>,
+                    changed: usize,
+                }
+                let a: A = take(args)?;
+                let mut opened = Vec::new();
+                for p in &a.opened {
+                    opened.extend(self.index.summary(p).map_err(io)?);
+                }
+                let mut changed = self.index.recent(a.changed + opened.len()).map_err(io)?;
+                changed.retain(|f| !a.opened.contains(&f.path));
+                changed.truncate(a.changed);
+                Ok(json!({ "opened": opened, "changed": changed }))
+            }
+            "bookmarks" => {
+                #[derive(Serialize)]
+                struct B {
+                    #[serde(flatten)]
+                    bookmark: lists::Bookmark,
+                    /// It's a source, which stayed on the computer.
+                    away: bool,
+                }
+                let all = self.index.bookmarks(&self.bookmarked()).map_err(io)?;
                 give(
-                    match a.recent {
-                        Some(n) => self.index.recent(n),
-                        None => self.index.list(a.layer.as_deref()),
-                    }
-                    .map_err(io)?,
+                    all.into_iter()
+                        .map(|b| B { away: b.path.is_none() && self.elsewhere(&b.target).is_some(), bookmark: b })
+                        .collect::<Vec<_>>(),
                 )
+            }
+            // By the note's `path`, or for one that's gone, its `target` as the list has it. Answers both
+            // of what puts it back.
+            "bookmark_set" => {
+                #[derive(Deserialize)]
+                struct A {
+                    path: Option<String>,
+                    target: Option<String>,
+                    on: bool,
+                    before: Option<String>,
+                }
+                let a: A = take(args)?;
+                let text = self.bookmarked();
+                let target = match (a.target, a.path) {
+                    (Some(t), _) => t,
+                    (None, Some(p)) => self.index.bookmark_target(&text, &p).map_err(io)?,
+                    _ => return Err(io("Which note?")),
+                };
+                let all = lists::parse_bookmarks(&text);
+                let next = all.iter().position(|t| links::key(t) == links::key(&target)).and_then(|i| all.get(i + 1));
+                let name = target.rsplit('/').next().unwrap_or(&target);
+                let did = if a.on { "Bookmarked" } else { "Removed the bookmark for" };
+                self.act(format!("{did} “{name}”"), What::Bookmark { target: target.clone(), on: a.on, before: a.before })?;
+                Ok(json!({ "target": target, "before": next }))
             }
             "doc_read" => self.doc_read(take::<PathArg>(args)?.path),
             "links_resolve" => {

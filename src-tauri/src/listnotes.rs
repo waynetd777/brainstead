@@ -35,17 +35,10 @@ fn save(app: &AppHandle, name: &str, f: impl FnOnce(&str) -> Result<String, Stri
 pub async fn bookmark_toggle(app: AppHandle, path: String) -> Res<bool> {
     tauri::async_runtime::spawn_blocking(move || {
         brainstead_core::trash::safe_rel(&path).map_err(EditError::from)?;
-        // By name, as bookmarks are written; by path when the name is ambiguous.
         let stem = brainstead_core::filename::stem(&path).to_string();
-        let target = {
-            let svc = app.state::<VaultService>();
-            let same = svc.with_index(|ix, _| ix.resolve(std::slice::from_ref(&stem)))?.into_iter().next().flatten();
-            if same.as_deref() == Some(path.as_str()) {
-                stem.clone()
-            } else {
-                path.trim_end_matches(".md").to_string()
-            }
-        };
+        let target = app
+            .state::<VaultService>()
+            .with_index(|ix, v| ix.bookmark_target(&std::fs::read_to_string(v.root.join(BOOKMARKS)).unwrap_or_default(), &path))?;
         let mut on = false;
         save(
             &app,

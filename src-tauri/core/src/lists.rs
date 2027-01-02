@@ -55,20 +55,34 @@ pub fn parse_bookmarks(text: &str) -> Vec<String> {
 }
 
 /// The bookmarks note with `target` bookmarked, or with its bookmark taken out when it's there.
-/// A new one goes after the last bookmark line, in the same list style. Returns the text and
-/// whether it's bookmarked now.
+/// Returns the text and whether it's bookmarked now.
 pub fn toggle_bookmark(text: &str, target: &str) -> (String, bool) {
-    let (mut lines, eol, trailing) = crate::write::split_lines(text);
     let want = crate::links::key(target);
-    if let Some(i) = lines.iter().position(|l| BOOKMARK.captures(l).is_some_and(|c| crate::links::key(c[2].trim()) == want)) {
-        lines.remove(i);
-        return (crate::write::join_lines(&lines, &eol, trailing), false);
+    let on = !parse_bookmarks(text).iter().any(|t| crate::links::key(t) == want);
+    (set_bookmark(text, target, on, None), on)
+}
+
+/// The bookmarks note with `target` bookmarked or not; the same text when it's so already. A new one
+/// goes before the bookmark `before`, or without one there, after the last, in the same list style.
+pub fn set_bookmark(text: &str, target: &str, on: bool, before: Option<&str>) -> String {
+    let (mut lines, eol, trailing) = crate::write::split_lines(text);
+    let find = |lines: &[String], t: &str| {
+        let want = crate::links::key(t);
+        lines.iter().position(|l| BOOKMARK.captures(l).is_some_and(|c| crate::links::key(c[2].trim()) == want))
+    };
+    match (find(&lines, target), on) {
+        (Some(_), true) | (None, false) => return text.to_string(),
+        (Some(i), false) => {
+            lines.remove(i);
+            return crate::write::join_lines(&lines, &eol, trailing);
+        }
+        (None, true) => {}
     }
     let last = lines.iter().rposition(|l| BOOKMARK.is_match(l));
     let bullet = last.and_then(|i| BOOKMARK.captures(&lines[i]).map(|c| c[1].to_string())).unwrap_or_else(|| "* ".into());
     let item = format!("{bullet}[[{target}]]");
-    match last {
-        Some(i) => lines.insert(i + 1, item),
+    match before.and_then(|b| find(&lines, b)).or(last.map(|i| i + 1)) {
+        Some(i) => lines.insert(i, item),
         None => {
             while lines.last().is_some_and(|l| l.trim().is_empty()) {
                 lines.pop();
@@ -79,7 +93,7 @@ pub fn toggle_bookmark(text: &str, target: &str) -> (String, bool) {
             lines.push(item);
         }
     }
-    (crate::write::join_lines(&lines, &eol, trailing || text.is_empty()), true)
+    crate::write::join_lines(&lines, &eol, trailing || text.is_empty())
 }
 
 /// The smart lists note with a saved search added after the last one: `- **name** — `query``,
@@ -186,6 +200,19 @@ impl Index {
             }
         }
         Ok(self.resolve(&[target.to_string()])?.pop().flatten())
+    }
+
+    /// How the bookmarks note `text` names the file at `path`: as it's bookmarked already, else by
+    /// name, or by path when the name is another file's too.
+    pub fn bookmark_target(&self, text: &str, path: &str) -> Result<String> {
+        for t in parse_bookmarks(text) {
+            if self.resolve_bookmark(&t)?.as_deref() == Some(path) {
+                return Ok(t);
+            }
+        }
+        let stem = crate::filename::stem(path).to_string();
+        let same = self.resolve(std::slice::from_ref(&stem))?.pop().flatten();
+        Ok(if same.as_deref() == Some(path) { stem } else { path.trim_end_matches(".md").to_string() })
     }
 
     pub fn bookmarks(&self, text: &str) -> Result<Vec<Bookmark>> {
@@ -437,6 +464,27 @@ mod tests {
         let mut ix = Index::open_in_memory().unwrap();
         ix.sync(&v).unwrap();
         ix
+    }
+
+    #[test]
+    fn a_bookmark_goes_back_where_it_was() {
+        let t = "> Note\n\n* [[A]]\n* [[B]]\n* [[C]]\n";
+        let out = set_bookmark(t, "b", false, None);
+        assert_eq!(out, "> Note\n\n* [[A]]\n* [[C]]\n");
+        assert_eq!(set_bookmark(&out, "B", true, Some("C")), t);
+        // What it was before has gone too: last. Asked twice, done once.
+        assert_eq!(set_bookmark(&out, "B", true, Some("Gone")), "> Note\n\n* [[A]]\n* [[C]]\n* [[B]]\n");
+        assert_eq!(set_bookmark(t, "B", true, None), t);
+        assert_eq!(set_bookmark(&out, "B", false, None), out);
+    }
+
+    #[test]
+    fn a_bookmark_is_known_however_its_written() {
+        let ix = ix();
+        let page = "wiki/entities/Orbit App.md";
+        assert_eq!(ix.bookmark_target("* [[entities/Orbit App]]\n", page).unwrap(), "entities/Orbit App");
+        let new = ix.bookmark_target("", page).unwrap();
+        assert_eq!(ix.resolve_bookmark(&new).unwrap().as_deref(), Some(page));
     }
 
     #[test]

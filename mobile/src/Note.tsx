@@ -10,6 +10,7 @@ import { Markdown } from "../../src/md/Markdown";
 import { headingSlug } from "../../src/md/plugins";
 import { nav, openDoc, Place } from "../../src/nav";
 import { useVaultVersion } from "../../src/state";
+import { noteOpened, setBookmark, useBookmarks } from "./bookmarks";
 import { say } from "./channel";
 import { FindInNote } from "./FindInNote";
 import { said } from "./lab";
@@ -49,6 +50,8 @@ export function Note({ at, back }: { at: Place; back: boolean }) {
   const shown = doc?.meta.summary.path === path ? doc : null;
   const title = shown?.meta.summary.title ?? path.split("/").pop()!.replace(/\.md$/, "");
   const ready = !!shown;
+  const marks = useBookmarks().all;
+  const marked = !!marks?.some((b) => b.path === path);
   const links = shown?.meta.backlinks ?? [];
   const text = /\.(md|txt)$/i.test(path);
   const readable = ready && !failed && text;
@@ -63,6 +66,9 @@ export function Note({ at, back }: { at: Place; back: boolean }) {
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
   }, [path, readable]);
+  useEffect(() => {
+    if (ready) noteOpened(path);
+  }, [path, ready]);
   useEffect(() => {
     if (ready) say({ type: "target", target: { path, name: title } });
   }, [path, ready, title]);
@@ -105,6 +111,18 @@ export function Note({ at, back }: { at: Place; back: boolean }) {
           </button>
         )}
         <b>{title}</b>
+        {ready && !failed && marks && (
+          <button
+            type="button"
+            className="m-icon m-mark"
+            aria-label={marked ? "Remove the bookmark" : "Bookmark"}
+            aria-pressed={marked}
+            title={marked ? "Bookmarked: tap to remove" : "Bookmark this note"}
+            onClick={() => void setBookmark({ path }, !marked)}
+          >
+            <Icon name="pin" size={22} />
+          </button>
+        )}
         {readable && (
           <button
             type="button"

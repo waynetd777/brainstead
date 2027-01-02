@@ -9,13 +9,14 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use brainstead_core::lists::BOOKMARKS;
 use brainstead_core::write::WriteError;
 use brainstead_sync::actions::{Action, Received, What};
 use brainstead_sync::client::{hello, pair, sync, Link, LinkError, Pairing, Progress};
 use brainstead_sync::files::{Capture, Hashes, List, PIECE};
 use brainstead_sync::host::{Desktop, Host};
 use brainstead_sync::phone::Phone;
-use serde_json::json;
+use serde_json::{json, Value};
 use tempfile::TempDir;
 
 struct Mac {
@@ -515,6 +516,39 @@ fn captures_are_dealt_with_on_the_phone() {
     d.call("inbox_trash", json!({ "path": MAIL }));
     d.sync(&s, &mut |_| {}).unwrap();
     assert!(!s.root().join(MAIL).exists() && inbox(&d).is_empty());
+}
+
+#[test]
+fn bookmarks_go_both_ways() {
+    let (s, mut d) = waiting();
+    let note = |p: &str| text(&s.root().join(p));
+    std::fs::write(s.root().join(BOOKMARKS), "* [[Maya]]\n* [[Report]]\n* [[Gone]]\n").unwrap();
+    d.sync(&s, &mut |_| {}).unwrap();
+    let all = d.call("bookmarks", json!({}));
+    let get = |k: &str| all.as_array().unwrap().iter().map(|b| b[k].clone()).collect::<Vec<_>>();
+    assert_eq!(get("path"), [json!("People/Maya.md"), Value::Null, Value::Null]);
+    assert_eq!(get("away"), [json!(false), json!(true), json!(false)]);
+    // Away from the computer, which changes the list too.
+    let was = d.call("bookmark_set", json!({ "path": "People/Maya.md", "on": false }));
+    assert_eq!(was, json!({ "target": "Maya", "before": "Report" }));
+    d.call("bookmark_set", json!({ "target": "Gone", "on": false }));
+    std::fs::write(s.root().join(BOOKMARKS), "* [[Maya]]\n* [[Report]]\n* [[Gone]]\n* [[Added there]]\n").unwrap();
+    d.sync(&s, &mut |_| {}).unwrap();
+    assert_eq!(note(BOOKMARKS), "* [[Report]]\n* [[Added there]]\n");
+    // Undo puts it back where it was.
+    d.call("bookmark_set", json!({ "target": "Maya", "on": true, "before": "Report" }));
+    d.sync(&s, &mut |_| {}).unwrap();
+    assert_eq!(note(BOOKMARKS), "* [[Maya]]\n* [[Report]]\n* [[Added there]]\n");
+    assert!(d.phone.lock().unwrap().problems().is_empty());
+}
+
+#[test]
+fn what_was_opened_and_changed_last() {
+    let (_s, d) = waiting();
+    let r = d.call("files_recent", json!({ "opened": ["People/Maya.md", "Gone.md"], "changed": 3 }));
+    let paths = |k: &str| r[k].as_array().unwrap().iter().map(|f| f["path"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    assert_eq!(paths("opened"), ["People/Maya.md"]);
+    assert!(!paths("changed").contains(&"People/Maya.md".to_string()) && paths("changed").len() <= 3);
 }
 
 #[test]

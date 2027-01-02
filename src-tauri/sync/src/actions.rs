@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 
 use brainstead_core::inbox::{self, SCRATCHPAD, TODO_LIST, TODO_TASKS};
 use brainstead_core::index::Index;
+use brainstead_core::lists::{self, BOOKMARKS};
 use brainstead_core::rename::{self, RenamePlan};
 use brainstead_core::vault::Vault;
 use brainstead_core::write::{self, Around, FileChange, WriteError};
@@ -114,6 +115,13 @@ pub enum What {
         what: Captured,
         text: String,
         stamp: String,
+    },
+    /// A note bookmarked, or not any more. `before`: the bookmark it goes in front of, when one taken
+    /// away is put back. Only its own line changes, so the computer's other changes to the list stay.
+    Bookmark {
+        target: String,
+        on: bool,
+        before: Option<String>,
     },
 }
 
@@ -378,6 +386,7 @@ impl Action {
             What::Rewrite { .. } => vec![SCRATCHPAD.into()],
             What::Property { path, .. } | What::Trash { path } | What::Restore { path } | What::PutBack { path, .. } => vec![path.clone()],
             What::Keep { .. } => vec![],
+            What::Bookmark { .. } => vec![BOOKMARKS.into()],
             What::Rename { from, to, also } => [from, to].into_iter().chain(also).cloned().collect(),
             What::Add { to } => vec![to.path.clone()],
             What::Clarify { from, to, project } => {
@@ -421,6 +430,21 @@ impl Action {
                 write::restore_task(&note(root, path)?, *line, &[], text, Some(around)).map(|()| *line)
             }
             What::Keep { .. } => Ok(0),
+            What::Bookmark { target, on, before } => {
+                let abs = root.join(BOOKMARKS);
+                let text = match std::fs::read_to_string(&abs) {
+                    Ok(t) => Some(t),
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+                    Err(e) => return Err(WriteError::Io(e.to_string())),
+                };
+                let was = text.as_deref().unwrap_or("");
+                let now = lists::set_bookmark(was, target, *on, before.as_deref());
+                match &text {
+                    _ if now == was => Ok(0),
+                    Some(t) => write::save_file(&abs, &now, &write::version(t.as_bytes())).map(|_| 0),
+                    None => write::create_file(&abs, &now).map(|_| 0),
+                }
+            }
             What::Trash { path } => trash::move_to_trash(root, path, "note").map(|_| 0),
             What::Restore { path } => {
                 let entry = trash::list(root).into_iter().find(|e| e.original_rel == *path);

@@ -171,8 +171,8 @@ body {
   color: var(--accent-ink);
 }
 
-.m-bar .m-icon,
-.m-notebar .m-icon {
+.m-bar :is(.m-icon, .m-helpbtn),
+.m-notebar :is(.m-icon, .m-helpbtn) {
   margin-left: -12px;
 }
 
@@ -200,6 +200,8 @@ body {
 /* The ? at the top of each screen, and its folds */
 .m-app .m-helpbtn {
   flex: none;
+  display: grid;
+  place-items: center;
   width: 44px;
   height: 44px;
   margin-right: -10px;
@@ -207,10 +209,6 @@ body {
   color: var(--ink3);
   font-size: 19px;
   font-weight: 600;
-}
-
-.m-notebar .m-helpbtn {
-  margin-left: -8px;
 }
 
 .m-setup > .m-helpbtn {
@@ -489,6 +487,43 @@ body {
   flex: 1;
   min-width: 0;
   overflow-wrap: break-word;
+}
+
+.m-marks li {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+
+.m-app .m-marks .m-notelink {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+}
+
+.m-marks .m-notelink:disabled {
+  color: var(--ink3);
+}
+
+.m-marks small {
+  display: block;
+}
+
+.m-app .m-marks .m-icon {
+  color: var(--ink3);
+}
+
+/* Clear of the search box, which stays over what scrolls. */
+.m-search ~ .m-sides {
+  margin-top: 10px;
+}
+
+.m-app .m-mark[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+.m-mark[aria-pressed="true"] svg {
+  fill: currentcolor;
 }
 
 .m-list svg,
