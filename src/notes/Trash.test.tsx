@@ -97,7 +97,9 @@ describe("Trash", () => {
     api.trashEmpty.mockResolvedValue(2);
     api.trashDelete.mockResolvedValue(undefined);
     render(<TrashScreen />);
-    fireEvent.click(await screen.findByRole("button", { name: /Empty the Trash/ }));
+    // Once it's listed: until then there's nothing to empty, and the button does nothing.
+    await screen.findByRole("checkbox", { name: "Select Dup.md" });
+    fireEvent.click(screen.getByRole("button", { name: /Empty the Trash/ }));
     expect(api.trashEmpty).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("dialog").querySelector(".danger-pri")!);
     await waitFor(() => expect(api.trashEmpty).toHaveBeenCalled());

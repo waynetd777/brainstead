@@ -15,7 +15,7 @@ Put both on the same Wi-Fi. Here, turn on **Sync with phones and tablets** in [S
 Tap **+** on the phone, type a task and tap **Add to Inbox**. In a few seconds it's in the [Inbox](app:inbox) here. It works the other way too: an email captured here shows in the phone's Inbox within about 15 seconds.
 
 ## Use it away from your desk
-Everything works with no connection: tick off [Today](app:today), clear the Inbox, search, read and share. What you do waits on the phone and comes across when both are on the same network with Brainstead open.
+Everything works with no connection: tick off [Today](app:today), clear the Inbox, search, read and share. Before you type, Search on the phone lists the notes you opened last there, and your bookmarks: tap the pin on a note to add one. What you do waits on the phone and comes across when both are on the same network with Brainstead open.
 
 ## See what came across
 What you did on the phone is listed in [Changes](app:review) under its name, where you can revert it. Writing in notes, drafting replies, meeting notes and the wiki stay here. [More about mobile sync](help:settings-mobile) has the rest.
